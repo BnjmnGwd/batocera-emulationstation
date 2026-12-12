@@ -15,11 +15,13 @@ struct MusicPlaylist
 	std::string id;
 	std::string name;
 	std::string owner;
+	std::string imageUrl;	// may be empty
 	int length = 0;
 };
 
 struct MusicTrack
 {
+	std::string uri;		// may be empty
 	std::string name;
 	std::string artist;
 	std::string coverUrl;

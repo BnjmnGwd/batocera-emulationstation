@@ -1,0 +1,354 @@
+#include "guis/GuiMusicPlayer.h"
+
+#include "guis/GuiLoading.h"
+#include "guis/GuiMenu.h"
+#include "guis/GuiMusicServicePairing.h"
+#include "components/ComponentGrid.h"
+#include "components/ImageComponent.h"
+#include "components/TextComponent.h"
+#include "streaming/NowPlaying.h"
+#include "AudioManager.h"
+#include "InputConfig.h"
+#include "LocaleES.h"
+#include "Settings.h"
+#include "Window.h"
+#include "utils/StringUtil.h"
+#include "ThemeData.h"
+
+#define MENU_WIDTH (float)Math::min((int)Renderer::getScreenHeight(), (int)(Renderer::getScreenWidth() * 0.90f))
+#define COVER_SIZE (Renderer::getScreenHeight() * (96.0f / 720.0f))
+#define COVER_SPACER (Renderer::getScreenHeight() * (12.0f / 720.0f))
+
+// The first row : cover, title, artist and playlist. A plays or pauses.
+class MusicNowPlayingRow : public ComponentGrid
+{
+public:
+	MusicNowPlayingRow(Window* window) : ComponentGrid(window, Vector2i(3, 5))
+	{
+		auto theme = ThemeData::getMenuTheme();
+
+		mCover = std::make_shared<ImageComponent>(window);
+		mTitle = std::make_shared<TextComponent>(window, "", theme->Text.font, theme->Text.color);
+		mArtist = std::make_shared<TextComponent>(window, "", theme->TextSmall.font, theme->Text.color);
+		mContext = std::make_shared<TextComponent>(window, "", theme->TextSmall.font, theme->Text.color);
+		mContext->setOpacity(160);
+
+		setEntry(mCover, Vector2i(0, 0), false, false, Vector2i(1, 5));
+		setEntry(mTitle, Vector2i(2, 1), false, true);
+		setEntry(mArtist, Vector2i(2, 2), false, true);
+		setEntry(mContext, Vector2i(2, 3), false, true);
+
+		float height = COVER_SIZE + COVER_SPACER;
+		float textHeight = mTitle->getFont()->getHeight() + 2.0f * mArtist->getFont()->getHeight();
+		float padding = Math::max(0.0f, (height - textHeight) / height / 2.0f);
+
+		setRowHeightPerc(0, padding);
+		setRowHeightPerc(1, mTitle->getFont()->getHeight() / height);
+		setRowHeightPerc(2, mArtist->getFont()->getHeight() / height);
+		setRowHeightPerc(3, mArtist->getFont()->getHeight() / height);
+		setRowHeightPerc(4, padding);
+
+		setColWidthPerc(0, COVER_SIZE / MENU_WIDTH);
+		setColWidthPerc(1, COVER_SPACER / MENU_WIDTH);
+
+		mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
+		setSize(0, height);
+	}
+
+	void set(const std::string& title, const std::string& artist, const std::string& context, const std::string& cover)
+	{
+		mTitle->setText(title);
+		mArtist->setText(artist);
+		mContext->setText(context);
+
+		if (cover != mCoverPath)
+		{
+			mCoverPath = cover;
+			mCover->setImage(cover);
+			mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
+		}
+	}
+
+	void setColor(unsigned int color) override
+	{
+		mTitle->setColor(color);
+		mArtist->setColor(color);
+		mContext->setColor(color);
+	}
+
+private:
+	std::shared_ptr<ImageComponent> mCover;
+	std::shared_ptr<TextComponent> mTitle;
+	std::shared_ptr<TextComponent> mArtist;
+	std::shared_ptr<TextComponent> mContext;
+	std::string mCoverPath;
+};
+
+void GuiMusicPlayer::show(Window* window, MusicService* service)
+{
+	if (service == nullptr)
+	{
+		window->pushGui(new GuiMusicPlayer(window, nullptr, Content()));
+		return;
+	}
+
+	// The daemon may be off when the service isn't the music source : start it for this session
+	window->pushGui(new GuiLoading<Content>(window, _("PLEASE WAIT"),
+		[service](auto gui)
+		{
+			Content content;
+
+			service->refresh();
+			if (!service->isReachable())
+				service->startService(8000);
+			else
+				service->start();
+
+			content.reachable = service->isReachable();
+			content.linked = service->isLinked();
+
+			if (content.linked)
+				content.playlists = service->getPlaylists();
+
+			return content;
+		},
+		[window, service](Content content)
+		{
+			window->pushGui(new GuiMusicPlayer(window, service, content));
+		}));
+}
+
+GuiMusicPlayer::GuiMusicPlayer(Window* window, MusicService* service, const Content& content)
+	: GuiSettings(window, service != nullptr ? Utils::String::toUpper(service->getName()) : _("MUSIC")),
+	mService(service), mCheckTime(0)
+{
+	addGroup(_("NOW PLAYING"));
+
+	mNowPlaying = std::make_shared<MusicNowPlayingRow>(mWindow);
+	ComponentListRow row;
+	row.addElement(mNowPlaying, true);
+	row.makeAcceptInputHandler([this] { togglePause(); });
+	addRow(row);
+
+	addEntry(_("PLAY") + " / " + _("PAUSE"), false, [this] { togglePause(); });
+	addEntry(_("NEXT TRACK"), false, [this] { next(); });
+	addEntry(_("PREVIOUS TRACK"), false, [this] { previous(); });
+
+	if (mService != nullptr)
+	{
+		if (content.linked && mService->getLoginType() != MusicService::LoginType::NONE)
+			setSubTitle(Utils::String::format(_("LINKED AS %s").c_str(), mService->getAccount().c_str()));
+
+		if (!content.linked)
+		{
+			addGroup(_("ACCOUNT"));
+
+			if (mService->getLoginType() == MusicService::LoginType::CODE)
+			{
+				addEntry(_("LINK ACCOUNT"), true, [this]
+				{
+					// The row goes with this window : nothing it holds is used after the delete
+					Window* win = mWindow;
+					MusicService* svc = mService;
+					delete this;
+					win->pushGui(new GuiMusicServicePairing(win, svc, [win, svc](bool linked)
+					{
+						if (linked)
+							GuiMusicPlayer::show(win, svc);
+					}));
+				});
+			}
+			else if (!content.reachable)
+				addWithDescription(_("THE SERVICE DID NOT ANSWER"), "", nullptr, nullptr);
+		}
+		else
+		{
+			addGroup(_("PLAYLISTS"));
+
+			std::string startup = Settings::getInstance()->getString("audio." + mService->getId() + ".playlist");
+
+			if (content.playlists.empty())
+				addWithDescription(_("NO PLAYLIST FOUND"), "", nullptr, nullptr);
+
+			for (auto playlist : content.playlists)
+			{
+				std::string description = playlist.owner;
+				if (playlist.length > 0)
+				{
+					char buf[64];
+					snprintf(buf, sizeof(buf), ngettext("%i TRACK", "%i TRACKS", playlist.length), playlist.length);
+					description = description.empty() ? buf : description + " - " + buf;
+				}
+
+				if (playlist.id == startup)
+					description = _("PLAYS AT STARTUP") + (description.empty() ? "" : " - " + description);
+
+				addWithDescription(playlist.name, description, nullptr, [this, playlist] { playPlaylist(playlist); }, "", playlist.id == startup);
+			}
+		}
+
+		addGroup(_("SETTINGS"));
+
+		if (MusicService::getSelected() != mService)
+		{
+			addEntry(Utils::String::format(_("USE %s FOR THE FRONTEND MUSIC").c_str(), Utils::String::toUpper(mService->getName()).c_str()), false, [this]
+			{
+				Window* win = mWindow;
+				MusicService* svc = mService;
+
+				Settings::getInstance()->setString("audio.source", svc->getId());
+				Settings::getInstance()->saveFile();
+				AudioManager::getInstance()->changeSource();
+
+				delete this;
+				GuiMusicPlayer::show(win, svc);
+			});
+		}
+
+		addEntry(Utils::String::format(_("%s SETTINGS").c_str(), Utils::String::toUpper(mService->getName()).c_str()), true, [this] { GuiMenu::openMusicServiceSettings(mWindow, mService); });
+	}
+
+	updateNowPlaying(true);
+}
+
+// The service is the frontend music : ES keeps track of its pauses, go through the audio manager
+bool GuiMusicPlayer::isSource()
+{
+	return mService == nullptr || MusicService::getSelected() == mService;
+}
+
+void GuiMusicPlayer::togglePause()
+{
+	if (isSource())
+		NowPlaying::togglePause();
+	else if (mService->isPlaying())
+		mService->pause();
+	else if (mService->getTrackTitle().empty())
+		mService->play(Settings::getInstance()->getString("audio." + mService->getId() + ".playlist"));
+	else
+		mService->resume();
+}
+
+void GuiMusicPlayer::next()
+{
+	if (isSource())
+		NowPlaying::next();
+	else
+		mService->next();
+}
+
+void GuiMusicPlayer::previous()
+{
+	if (isSource())
+		NowPlaying::previous();
+	else
+		mService->previous();
+}
+
+// Plays now, and at every startup : the audio manager plays audio.<service>.playlist when the service starts
+void GuiMusicPlayer::playPlaylist(const MusicPlaylist& playlist)
+{
+	Settings::getInstance()->setString("audio." + mService->getId() + ".playlist", playlist.id);
+
+	if (MusicService::getSelected() != mService && Settings::BackgroundMusic())
+	{
+		Settings::getInstance()->setString("audio.source", mService->getId());
+		Settings::getInstance()->saveFile();
+		AudioManager::getInstance()->changeSource();
+	}
+	else
+	{
+		Settings::getInstance()->saveFile();
+		mService->play(playlist.id);
+	}
+
+	Window* window = mWindow;
+	std::string name = playlist.name;
+	delete this;
+
+	window->displayNotificationMessage(_("PLAYING") + " " + Utils::String::toUpper(name));
+}
+
+void GuiMusicPlayer::updateNowPlaying(bool force)
+{
+	std::string title, artist, context, cover;
+	bool playing = false, paused = false;
+
+	if (mService != nullptr && !isSource())
+	{
+		auto status = mService->getStatus();
+		title = status.trackName;
+		artist = status.trackArtist;
+		context = status.context;
+		playing = status.playing;
+		paused = status.paused;
+		cover = mService->getCoverPath();
+	}
+	else
+	{
+		auto music = NowPlaying::get();
+		title = music.title;
+		artist = music.artist;
+		context = music.context;
+		playing = music.playing;
+		paused = music.paused;
+		cover = music.cover;
+	}
+
+	std::string signature = title + "|" + artist + "|" + context + "|" + cover + "|" + (playing ? "1" : "0") + (paused ? "1" : "0");
+	if (!force && signature == mSignature)
+		return;
+
+	mSignature = signature;
+
+	if (title.empty())
+	{
+		std::string hint = mService == nullptr ? "" : mService->isLinked() ? _("PICK A PLAYLIST BELOW") : _("LINK YOUR ACCOUNT BELOW");
+		mNowPlaying->set(_("NOTHING IS PLAYING"), hint, "", cover);
+	}
+	else
+		mNowPlaying->set((paused ? _("PAUSED") + " : " : "") + title, artist, context, cover);
+}
+
+void GuiMusicPlayer::update(int deltaTime)
+{
+	GuiSettings::update(deltaTime);
+
+	mCheckTime += deltaTime;
+	if (mCheckTime >= 500)
+	{
+		mCheckTime = 0;
+		updateNowPlaying();
+	}
+}
+
+bool GuiMusicPlayer::input(InputConfig* config, Input input)
+{
+	if (input.value != 0 && config->isMappedTo("y", input))
+	{
+		togglePause();
+		return true;
+	}
+
+	if (input.value != 0 && config->isMappedTo("pageup", input))
+	{
+		previous();
+		return true;
+	}
+
+	if (input.value != 0 && config->isMappedTo("pagedown", input))
+	{
+		next();
+		return true;
+	}
+
+	return GuiSettings::input(config, input);
+}
+
+std::vector<HelpPrompt> GuiMusicPlayer::getHelpPrompts()
+{
+	auto prompts = GuiSettings::getHelpPrompts();
+	prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE")));
+	prompts.push_back(HelpPrompt("l/r", _("PREVIOUS") + std::string("/") + _("NEXT")));
+	return prompts;
+}

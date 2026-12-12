@@ -119,8 +119,25 @@ bool RestMusicService::runCommand(const Command& command)
 		path = "/player/prev";
 		break;
 	case Action::SKIP_TO:
-		path = "/player/skipto";
-		body = "{\"index\":" + std::to_string(command.value) + "}";
+		{
+			std::string uri;
+			{
+				std::unique_lock<std::mutex> lock(mQueueMutex);
+				if (command.value >= 0 && command.value < (int)mQueueUris.size())
+					uri = mQueueUris[command.value];
+			}
+
+			if (uri.empty())
+			{
+				path = "/player/skipto";
+				body = "{\"index\":" + std::to_string(command.value) + "}";
+			}
+			else
+			{
+				path = "/player/next";
+				body = "{\"uri\":\"" + uri + "\"}";
+			}
+		}
 		break;
 	case Action::VOLUME:
 		path = "/player/volume";
@@ -207,6 +224,7 @@ std::vector<MusicPlaylist> RestMusicService::getPlaylists()
 			playlist.id = getString(item, "uri");
 			playlist.name = getString(item, "name");
 			playlist.owner = getString(item, "owner_username");
+			playlist.imageUrl = getString(item, "image_url");
 			playlist.length = item.HasMember("length") && item["length"].IsInt() ? item["length"].GetInt() : 0;
 			playlists.push_back(playlist);
 		}
@@ -224,27 +242,45 @@ std::vector<MusicPlaylist> RestMusicService::getPlaylists()
 std::vector<MusicTrack> RestMusicService::getQueue(int count)
 {
 	std::vector<MusicTrack> tracks;
+	std::vector<std::string> uris;
 
 	std::string content;
 	if (!request("/player/queue?count=" + std::to_string(count), "", content) || content.empty())
 		return tracks;
 
 	rapidjson::Document doc;
-	if (doc.Parse(content.c_str()).HasParseError() || !doc.IsObject() || !doc.HasMember("items") || !doc["items"].IsArray())
+	if (doc.Parse(content.c_str()).HasParseError() || !doc.IsObject())
 		return tracks;
 
-	for (auto& item : doc["items"].GetArray())
+	// batocera-musicd : { items: [ track ] }, go-librespot : { prev_tracks, track, next_tracks: [ { uri, track } ] }
+	bool librespot = doc.HasMember("next_tracks");
+	const char* listName = librespot ? "next_tracks" : "items";
+	if (!doc.HasMember(listName) || !doc[listName].IsArray())
+		return tracks;
+
+	for (auto& item : doc[listName].GetArray())
 	{
 		if (!item.IsObject())
 			continue;
 
+		if ((int)tracks.size() >= count)
+			break;
+
+		const rapidjson::Value& meta = item.HasMember("track") && item["track"].IsObject() ? item["track"] : item;
+
 		MusicTrack track;
-		track.name = getString(item, "name");
-		track.artist = getArtists(item);
-		track.coverUrl = getString(item, "album_cover_url");
+		track.uri = getString(item, "uri");
+		track.name = getString(meta, "name");
+		track.artist = getArtists(meta);
+		track.coverUrl = getString(meta, "album_cover_url");
+
+		// go-librespot fetches the metadata in the background : the entry has no name until then
 		tracks.push_back(track);
+		uris.push_back(track.uri);
 	}
 
+	std::unique_lock<std::mutex> lock(mQueueMutex);
+	mQueueUris = librespot ? uris : std::vector<std::string>();
 	return tracks;
 }
 

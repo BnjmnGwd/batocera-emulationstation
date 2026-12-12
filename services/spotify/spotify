@@ -1,0 +1,181 @@
+#!/bin/bash
+#
+# Spotify for EmulationStation's music : runs go-librespot (https://github.com/devgianlu/go-librespot)
+# as a Spotify Connect speaker, with its REST API on 127.0.0.1:3678 for ES.
+#
+# Install : copy this file to /userdata/system/services/spotify
+# ES then lists Spotify as a music source, starts this service and shows the pairing code.
+#
+# Files :
+#   /userdata/system/spotify/go-librespot      the daemon, downloaded on the first start
+#   /userdata/system/configs/spotify/          config.yml (written once, edit it freely) and the stored account
+#   /userdata/system/logs/spotify.log
+#
+
+NAME="spotify"
+VERSION="${GO_LIBRESPOT_VERSION:-v0.10.8}"
+BINDIR="/userdata/system/spotify"
+BIN="$BINDIR/go-librespot"
+CONFIG="/userdata/system/configs/$NAME"
+LOG="/userdata/system/logs/$NAME.log"
+PIDFILE="/var/run/$NAME.pid"
+PORT=3678
+
+RETVAL=0
+
+running() {
+	[ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+variant() {
+	case "$(uname -m)" in
+		x86_64) echo "x86_64" ;;
+		aarch64|arm64) echo "arm64" ;;
+		armv6l) echo "armv6_rpi" ;;
+		armv7l) echo "armv6" ;;
+		*) return 1 ;;
+	esac
+}
+
+install() {
+	[ -x "$BIN" ] && return 0
+
+	local arch
+	if ! arch="$(variant)"; then
+		echo "go-librespot has no build for $(uname -m)" >>"$LOG"
+		return 1
+	fi
+
+	local url="https://github.com/devgianlu/go-librespot/releases/download/$VERSION/go-librespot_linux_$arch.tar.gz"
+	local tmp
+	tmp="$(mktemp -d)" || return 1
+
+	echo "Downloading $url" >>"$LOG"
+	if curl -fsSL --retry 3 -o "$tmp/go-librespot.tar.gz" "$url" && tar -xzf "$tmp/go-librespot.tar.gz" -C "$tmp" go-librespot; then
+		mkdir -p "$BINDIR"
+		mv "$tmp/go-librespot" "$BIN"
+		chmod +x "$BIN"
+		echo "$VERSION" >"$BINDIR/version"
+	else
+		echo "Download failed" >>"$LOG"
+	fi
+
+	rm -rf "$tmp"
+	[ -x "$BIN" ]
+}
+
+# Only written when missing : the user's changes stay
+configure() {
+	mkdir -p "$CONFIG"
+	[ -f "$CONFIG/config.yml" ] && return 0
+
+	cat >"$CONFIG/config.yml" <<CONFIG
+# Spotify service for EmulationStation, see https://github.com/devgianlu/go-librespot#configuration
+device_name: Batocera
+device_type: game_console
+log_level: info
+
+# Batocera's PipeWire answers on the PulseAudio socket of XDG_RUNTIME_DIR=/var/run
+audio_backend: pulseaudio
+volume_steps: 100
+initial_volume: 60
+bitrate: 320
+
+# Linked from ES : a code to enter at spotify.com/pair, served at GET /auth/code
+zeroconf_enabled: false
+credentials:
+  type: device_auth
+
+server:
+  enabled: true
+  address: localhost
+  port: $PORT
+
+# Track names and covers for the queue ES shows
+metadata:
+  enabled: true
+CONFIG
+}
+
+start() {
+	running && return 0
+
+	mkdir -p "$(dirname "$LOG")"
+	: >"$LOG"
+
+	echo -n "Starting $NAME service: "
+	if ! install; then
+		echo "failed, see $LOG"
+		return 1
+	fi
+	configure
+
+	# go-librespot quits when Spotify can't be reached, e.g. the network isn't up yet at boot : start it again
+	XDG_RUNTIME_DIR=/var/run start-stop-daemon -S -b -q -m -p "$PIDFILE" \
+	    -x /bin/sh -- -c "while true; do '$BIN' --config_dir '$CONFIG' >>'$LOG' 2>&1; sleep 10; done"
+	RETVAL=$?
+	echo "done"
+
+	return $RETVAL
+}
+
+stop() {
+	echo -n "Shutting down $NAME service: "
+	start-stop-daemon -K -q -p "$PIDFILE"
+	RETVAL=$?
+	rm -f "$PIDFILE"
+	pkill -f "$BIN --config_dir"
+	echo "done"
+
+	return $RETVAL
+}
+
+status() {
+	if running; then
+		echo "$NAME is running"
+	else
+		echo "$NAME is stopped"
+		return 1
+	fi
+}
+
+# Drops the stored account : the next start asks for a new pairing code
+unlink() {
+	stop
+	rm -f "$CONFIG/state.json" "$CONFIG/credentials.json"
+	start
+}
+
+# Downloads go-librespot again : GO_LIBRESPOT_VERSION=v... picks another release
+update() {
+	stop
+	rm -f "$BIN"
+	start
+}
+
+case "$1" in
+	start)
+		start
+	;;
+	stop)
+		stop
+	;;
+	restart)
+		stop
+		start
+	;;
+	status)
+		status
+	;;
+	unlink)
+		unlink
+	;;
+	update)
+		update
+	;;
+	*)
+		echo "Usage: $0 {start|stop|restart|status|unlink|update}"
+		exit 1
+esac
+
+exit $?

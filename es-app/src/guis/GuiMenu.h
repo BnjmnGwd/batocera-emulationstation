@@ -41,6 +41,7 @@ public:
 
         static void updateGameLists(Window* window, bool confirm = true);
         static void editKeyboardMappings(Window *window, IKeyboardMapContainer* mapping, bool editable);
+	static void openMusicServiceSettings(Window* window, MusicService* service);
 
 private:
         void addEntry(const std::string& name, bool add_arrow, const std::function<void()>& func, const std::string iconName = "");
@@ -50,7 +51,6 @@ private:
         void openScraperSettings();
         void openScreensaverOptions();  
         void openSoundSettings();
-	static void openMusicServiceSettings(Window* window, MusicService* service);
         void openUISettings();
         void openUpdatesSettings(bool selectTorrentService = false);
         

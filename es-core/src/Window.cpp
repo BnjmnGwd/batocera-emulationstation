@@ -14,6 +14,7 @@
 #include "SystemConf.h"
 #include "LocaleES.h"
 #include "AudioManager.h"
+#include "streaming/NowPlaying.h"
 #include <SDL_events.h>
 #include "ThemeData.h"
 #include <mutex>
@@ -411,7 +412,7 @@ void Window::processSongTitleNotifications()
 
 	if (AudioManager::isInitialized() && AudioManager::getInstance()->songNameChanged())
 	{
-		if (Settings::getInstance()->getBool("audio.display_titles"))
+		if (Settings::getInstance()->getBool("audio.display_titles") && !NowPlaying::barShown)
 		{
 			std::string songName = AudioManager::getInstance()->getSongName();
 			if (!songName.empty())

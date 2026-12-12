@@ -17,6 +17,7 @@ std::vector<MusicService*> MusicService::getAll()
 #ifdef BATOCERA
 	static std::vector<MusicService*> services =
 	{
+		new RestMusicService("spotify", "Spotify", 3678),	// go-librespot, a user service (see services/spotify)
 		new RestMusicService("radio", "Internet Radio", 3679, LoginType::NONE),
 		new RestMusicService("plex", "Plex", 3680)
 	};
@@ -251,16 +252,23 @@ void MusicService::updateStatus()
 			ext = ".jpg";
 
 		coverPath = dir + "/" + getId() + "-" + std::to_string(std::hash<std::string>()(status.coverUrl)) + ext;
-		if (!Utils::FileSystem::exists(coverPath))
+		// No file cache here : the folder is shared with the local music covers and outlives restarts,
+		// a stale entry would point the now playing bar at a cover that isn't there
+		if (!Utils::FileSystem::exists(coverPath, false))
 		{
 			// Covers are only needed for the current popup : keep the cache to a single file
 			for (auto file : Utils::FileSystem::getDirContent(dir))
-				Utils::FileSystem::removeFile(file);
+				if (!Utils::String::startsWith(Utils::FileSystem::getFileName(file), "local-"))
+					Utils::FileSystem::removeFile(file);
 
 			HttpReq req(status.coverUrl, coverPath);
-			if (!req.wait())
+			if (!req.wait() || !Utils::FileSystem::exists(coverPath, false))
 				coverPath.clear();
 		}
+
+		// The images load through the cache : make it see the file as it is now
+		if (!coverPath.empty())
+			Utils::FileSystem::FileSystemCache::reset(coverPath);
 	}
 
 	std::unique_lock<std::mutex> lock(mMutex);
