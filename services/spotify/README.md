@@ -36,6 +36,13 @@ arm32 Linux.
 5. ES asks you to open Spotify on your phone, tap the speaker icon and pick
    Batocera. Do that once: Soloist remembers the account.
 
+## Volume
+
+Set the volume in the Spotify app, or with the system volume. ES's music volume
+setting doesn't change it. ES only lowers it to a fifth while a video with sound
+plays (if "Lower music when playing video" is on), and to the in-game volume
+share during games when the music keeps playing in games. Then it puts it back.
+
 ## Playlists
 
 Soloist can't list your playlists. Without the next step, the Spotify screen

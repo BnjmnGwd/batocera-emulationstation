@@ -8,6 +8,7 @@
 #include "utils/Platform.h"
 #include "utils/StringUtil.h"
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 
@@ -17,7 +18,7 @@ std::vector<MusicService*> MusicService::getAll()
 #ifdef BATOCERA
 	static std::vector<MusicService*> services =
 	{
-		new RestMusicService("spotify", "Spotify", 3678),	// Spotify Soloist, a user service (see services/spotify)
+		new RestMusicService("spotify", "Spotify", 3678, LoginType::CODE, true),	// Spotify Soloist, a user service (see services/spotify), its volume set from the Spotify app
 		new RestMusicService("radio", "Internet Radio", 3679, LoginType::NONE),
 		new RestMusicService("plex", "Plex", 3680)
 	};
@@ -65,7 +66,7 @@ MusicService* MusicService::applySelection()
 	return selected;
 }
 
-MusicService::MusicService() : mRunning(false), mReachable(false), mTrackChanged(false), mVolume(-1)
+MusicService::MusicService() : mRunning(false), mReachable(false), mTrackChanged(false), mVolume(-1), mVolumeShare(100), mOwnVolume(-1), mLoweredVolume(-1)
 {
 }
 
@@ -160,6 +161,9 @@ void MusicService::stop()
 	mReachable = false;
 	mStatus = Status();
 	mVolume = -1;
+	mVolumeShare = 100;
+	mOwnVolume = -1;
+	mLoweredVolume = -1;
 	mRetry.clear();
 }
 
@@ -403,5 +407,45 @@ void MusicService::setVolume(int percent)
 	Command command;
 	command.action = Action::VOLUME;
 	command.value = percent;
+	queueCommand(command);
+}
+
+void MusicService::lowerVolume(int percent)
+{
+	int volume;
+
+	{
+		std::unique_lock<std::mutex> lock(mMutex);
+
+		percent = std::max(0, std::min(100, percent));
+		if (percent == mVolumeShare)
+			return;
+
+		if (mVolumeShare == 100)
+		{
+			// Not known yet : nothing to lower, try again at the next call.
+			// The status may still show the volume lowered last time if it was given back a moment ago : keep the one from before then
+			if (mStatus.volume < 0)
+				return;
+
+			if (mOwnVolume < 0 || mStatus.volume != mLoweredVolume)
+				mOwnVolume = mStatus.volume;
+		}
+		else if (percent == 100 && mStatus.volume != mLoweredVolume && mStatus.volume != mOwnVolume)
+		{
+			// Changed from the app while lowered : that's the volume wanted now
+			mVolumeShare = 100;
+			return;
+		}
+
+		mVolumeShare = percent;
+		volume = percent == 100 ? mOwnVolume : mOwnVolume * percent / 100;
+		if (percent < 100)
+			mLoweredVolume = volume;
+	}
+
+	Command command;
+	command.action = Action::VOLUME;
+	command.value = volume;
 	queueCommand(command);
 }

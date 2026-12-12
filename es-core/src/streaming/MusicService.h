@@ -55,9 +55,11 @@ public:
 		std::string trackArtist;
 		std::string trackAlbum;
 		std::string context;		// the playlist being played
+		std::string contextUri;		// ... its id, as getPlaylists() gives it
 		std::string coverUrl;
 		int positionMs = 0;
 		int durationMs = 0;
+		int volume = -1;			// the service's own volume in percent, -1 when it doesn't say
 	};
 
 	static std::vector<MusicService*> getAll();
@@ -76,6 +78,10 @@ public:
 	virtual std::string getName() const = 0;
 	virtual LoginType getLoginType() const = 0;
 	virtual bool isInstalled() const;
+
+	// The volume belongs to the service and is set from its own app (a Spotify Connect device) :
+	// ES doesn't set it but lowers it with lowerVolume() under the videos and the games
+	virtual bool hasOwnVolume() const { return false; }
 
 	// Enables and starts its batocera service, or stops it
 	void activate();
@@ -110,6 +116,10 @@ public:
 	void previous();
 	void skipTo(int index);		// an entry of getQueue()
 	void setVolume(int percent);
+
+	// With hasOwnVolume() : plays at this percentage of the volume set in the service's app, 100 gives it back.
+	// A volume changed from the app in the meantime stays as it is.
+	void lowerVolume(int percent);
 
 	struct Pairing
 	{
@@ -162,6 +172,11 @@ private:
 	std::string mCoverPath;
 	bool mTrackChanged;
 	int mVolume;
+
+	// lowerVolume() : the share played at, the volume set from the app before lowering it, and the lowered one
+	int mVolumeShare;
+	int mOwnVolume;
+	int mLoweredVolume;
 };
 
 #endif

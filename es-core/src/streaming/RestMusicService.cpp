@@ -6,8 +6,8 @@
 
 #include <rapidjson/document.h>
 
-RestMusicService::RestMusicService(const std::string& id, const std::string& name, int port, LoginType loginType)
-	: mId(id), mName(name), mUrl("http://127.0.0.1:" + std::to_string(port)), mLoginType(loginType)
+RestMusicService::RestMusicService(const std::string& id, const std::string& name, int port, LoginType loginType, bool ownVolume)
+	: mId(id), mName(name), mUrl("http://127.0.0.1:" + std::to_string(port)), mLoginType(loginType), mOwnVolume(ownVolume)
 {
 }
 
@@ -93,6 +93,15 @@ bool RestMusicService::pollStatus(Status& status)
 	status.offline = getBool(doc, "offline");
 	status.live = getBool(doc, "live");
 	status.context = getString(doc, "context_name");
+	status.contextUri = getString(doc, "context_uri");
+
+	// go-librespot counts the volume in steps
+	if (doc.HasMember("volume") && doc["volume"].IsNumber())
+	{
+		int steps = getInt(doc, "volume_steps");
+		status.volume = steps > 0 ? getInt(doc, "volume") * 100 / steps : getInt(doc, "volume");
+	}
+
 	return true;
 }
 

@@ -13,11 +13,12 @@
 class RestMusicService : public MusicService
 {
 public:
-	RestMusicService(const std::string& id, const std::string& name, int port, LoginType loginType = LoginType::CODE);
+	RestMusicService(const std::string& id, const std::string& name, int port, LoginType loginType = LoginType::CODE, bool ownVolume = false);
 
 	std::string getId() const override { return mId; }
 	std::string getName() const override { return mName; }
 	LoginType getLoginType() const override { return mLoginType; }
+	bool hasOwnVolume() const override { return mOwnVolume; }
 
 	bool getPairing(Pairing& pairing) override;
 	bool setPairingFields(const std::vector<std::pair<std::string, std::string>>& values) override;
@@ -40,6 +41,7 @@ private:
 	std::string mName;
 	std::string mUrl;
 	LoginType mLoginType;
+	bool mOwnVolume;
 };
 
 #endif

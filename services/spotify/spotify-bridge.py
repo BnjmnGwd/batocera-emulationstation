@@ -630,20 +630,23 @@ class Bridge:
         item = state.get("item")
         status = state.get("status") or "idle"
         context = state.get("context") or {}
-        return {
+        result = {
             "username": self.webapi.display_name() or "Spotify",
             "device_name": self.soloist.device_name(),
             "device_type": "GAME_CONSOLE",
             "paused": status == "paused",
             "stopped": status == "idle" or not item,
             "buffering": status == "buffering",
-            "volume": state.get("volume") or 0,
-            "volume_steps": 100,
             "context_uri": context.get("uri", "") if isinstance(context, dict) else "",
             "context_name": entity_name(context),
             "track": entity_track(item, self.player.position(state)),
             "active": bool(active),
         }
+        # ES lowers the volume set from the Spotify app by a share of it : leave it out until Soloist tells it
+        if isinstance(state.get("volume"), (int, float)):
+            result["volume"] = int(state["volume"])
+            result["volume_steps"] = 100
+        return result
 
     def queue(self, count):
         state, queue, _ = self.player.snapshot()

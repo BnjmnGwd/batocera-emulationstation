@@ -259,7 +259,13 @@ void GuiMusicPlayer::playPlaylist(const MusicPlaylist& playlist)
 	else
 	{
 		Settings::getInstance()->saveFile();
-		mService->play(playlist.id);
+
+		// The playlist already on carries on instead of starting over
+		auto status = mService->getStatus();
+		if (status.contextUri != playlist.id || status.trackId.empty())
+			mService->play(playlist.id);
+		else if (!status.playing)
+			mService->resume();
 	}
 
 	Window* window = mWindow;
