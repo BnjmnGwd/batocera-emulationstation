@@ -4439,9 +4439,12 @@ void GuiMenu::openSoundSettings()
         {
             useFavorite = false;
         }
-        Settings::getInstance()->setBool("audio.useFavoriteMusic", useFavorite);
+        bool changed = Settings::getInstance()->setBool("audio.useFavoriteMusic", useFavorite);
         Settings::getInstance()->saveFile();
-        AudioManager::getInstance()->playRandomMusic(useFavorite);
+
+        // Only when the switch changed, else leaving this menu skipped to another song (to the next track of a stream)
+        if (changed)
+            AudioManager::getInstance()->playRandomMusic(AudioManager::getInstance()->isStreaming());
     });
 
     s->addEntry(_("SELECTION OF FAVORITE SONGS"), true, [this] {
