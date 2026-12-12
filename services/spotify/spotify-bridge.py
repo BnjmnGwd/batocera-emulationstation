@@ -226,6 +226,16 @@ def entity_cover(entity):
     return next(iter(by_size.values()), "")
 
 
+def playlist_image(images):
+    # Web API images come largest first (640, 300, 60 for a mosaic) : the menus want about 300
+    images = [i for i in images or [] if isinstance(i, dict) and i.get("url")]
+    sized = sorted((i for i in images if i.get("width")), key=lambda i: i["width"])
+    for image in sized:
+        if image["width"] >= 200:
+            return image["url"]
+    return sized[-1]["url"] if sized else (images[0]["url"] if images else "")
+
+
 def entity_track(entity, position=0):
     if not isinstance(entity, dict) or not entity.get("uri"):
         return None
@@ -590,13 +600,12 @@ class WebApi:
                         continue
                     # February 2026 : "tracks" became "items" in the playlist objects
                     counts = p.get("items") if isinstance(p.get("items"), dict) else p.get("tracks") or {}
-                    images = p.get("images") or []
                     items.append({
                         "uri": p["uri"],
                         "name": p.get("name") or "",
                         "owner_username": (p.get("owner") or {}).get("display_name") or (p.get("owner") or {}).get("id") or "",
                         "length": counts.get("total") or 0,
-                        "image_url": images[0].get("url", "") if images and isinstance(images[0], dict) else "",
+                        "image_url": playlist_image(p.get("images")),
                     })
                 url = page.get("next")
 

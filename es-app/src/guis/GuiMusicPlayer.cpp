@@ -5,7 +5,10 @@
 #include "guis/GuiMusicServicePairing.h"
 #include "components/ComponentGrid.h"
 #include "components/ImageComponent.h"
+#include "components/MultiLineMenuEntry.h"
 #include "components/TextComponent.h"
+#include "utils/FileSystemUtil.h"
+#include "HttpReq.h"
 #include "streaming/NowPlaying.h"
 #include "AudioManager.h"
 #include "InputConfig.h"
@@ -249,10 +252,50 @@ static std::string playlistDescription(const MusicPlaylist& playlist)
 	return description;
 }
 
-// The playlists in a list of their own : the one picked plays now, the startup one stays as it is
+// The playlist covers have a folder of their own : the service empties its covers folder at each track
+static std::string playlistCoverPath(const std::string& url)
+{
+	if (url.empty())
+		return "";
+
+	std::string ext = Utils::String::toLower(Utils::FileSystem::getExtension(url.substr(0, url.find('?'))));
+	if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".gif")
+		ext = ".jpg";
+
+	return Utils::FileSystem::getTempPath() + "/musicservice-playlists/" + std::to_string(std::hash<std::string>()(url)) + ext;
+}
+
+// The covers not downloaded yet, all at once : they stay until the next reboot, so only the first opening waits
+static void downloadPlaylistCovers(const std::vector<MusicPlaylist>& playlists)
+{
+	Utils::FileSystem::createDirectory(Utils::FileSystem::getTempPath() + "/musicservice-playlists");
+
+	std::vector<std::unique_ptr<HttpReq>> requests;
+	for (const auto& playlist : playlists)
+	{
+		std::string path = playlistCoverPath(playlist.imageUrl);
+		if (!path.empty() && !Utils::FileSystem::exists(path, false))
+			requests.push_back(std::unique_ptr<HttpReq>(new HttpReq(playlist.imageUrl, path)));
+	}
+
+	for (auto& request : requests)
+		request->wait();
+}
+
 void GuiMusicPlayer::showPlaylists(const std::vector<MusicPlaylist>& playlists)
 {
+	GuiMusicPlayer* player = this;
+	mWindow->pushGui(new GuiLoading<bool>(mWindow, _("PLEASE WAIT"),
+		[playlists](auto gui) { downloadPlaylistCovers(playlists); return true; },
+		[player, playlists](bool) { player->showPlaylistList(playlists); }));
+}
+
+// The playlists in a list of their own, with their covers : the one picked plays now, the startup one stays as it is
+void GuiMusicPlayer::showPlaylistList(const std::vector<MusicPlaylist>& playlists)
+{
+	auto theme = ThemeData::getMenuTheme();
 	auto list = new GuiSettings(mWindow, _("PLAYLISTS"));
+	float coverSize = (theme->Text.font->getHeight() + theme->TextSmall.font->getHeight()) * 1.6f;
 
 	std::string startup = Settings::getInstance()->getString("audio." + mService->getId() + ".playlist");
 	auto status = mService->getStatus();
@@ -267,8 +310,33 @@ void GuiMusicPlayer::showPlaylists(const std::vector<MusicPlaylist>& playlists)
 		if (playlist.id == playing)
 			description = _("NOW PLAYING") + (description.empty() ? "" : " - " + description);
 
+		ComponentListRow row;
+
+		// The cover, or its room when there's none : the names stay aligned
+		std::string cover = playlistCoverPath(playlist.imageUrl);
+		if (!cover.empty() && Utils::FileSystem::exists(cover, false))
+		{
+			// Spotify's covers are square : a fixed size, known before the image loads
+			auto image = std::make_shared<ImageComponent>(mWindow);
+			image->setImage(cover);
+			image->setResize(coverSize, coverSize);
+			row.addElement(image, false);
+		}
+		else
+		{
+			auto room = std::make_shared<GuiComponent>(mWindow);
+			room->setSize(coverSize, coverSize);
+			row.addElement(room, false);
+		}
+
+		auto spacer = std::make_shared<GuiComponent>(mWindow);
+		spacer->setSize(coverSize / 4.0f, 0);
+		row.addElement(spacer, false);
+
+		row.addElement(std::make_shared<MultiLineMenuEntry>(mWindow, Utils::String::toUpper(playlist.name), description), true);
+
 		GuiMusicPlayer* player = this;
-		list->addWithDescription(playlist.name, description, nullptr, [player, list, playlist]
+		row.makeAcceptInputHandler([player, list, playlist]
 		{
 			// The row goes with the list : copy what's needed before deleting it
 			GuiMusicPlayer* p = player;
@@ -276,7 +344,9 @@ void GuiMusicPlayer::showPlaylists(const std::vector<MusicPlaylist>& playlists)
 			MusicPlaylist picked = playlist;
 			delete l;
 			p->playPlaylist(picked);
-		}, "", playlist.id == cursor);
+		});
+
+		list->getMenu().addRow(row, playlist.id == cursor);
 	}
 
 	mWindow->pushGui(list);

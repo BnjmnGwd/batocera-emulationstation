@@ -38,6 +38,7 @@ private:
 	void next();
 	void previous();
 	void showPlaylists(const std::vector<MusicPlaylist>& playlists);
+	void showPlaylistList(const std::vector<MusicPlaylist>& playlists);
 	void playPlaylist(const MusicPlaylist& playlist);
 	void updateNowPlaying(bool force = false);
 
