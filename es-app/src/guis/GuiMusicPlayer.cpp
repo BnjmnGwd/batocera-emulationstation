@@ -165,26 +165,17 @@ GuiMusicPlayer::GuiMusicPlayer(Window* window, MusicService* service, const Cont
 		{
 			addGroup(_("PLAYLISTS"));
 
-			std::string startup = Settings::getInstance()->getString("audio." + mService->getId() + ".playlist");
-
 			if (content.playlists.empty())
 				addWithDescription(_("NO PLAYLIST FOUND"), "", nullptr, nullptr);
-
-			for (auto playlist : content.playlists)
+			else
 			{
-				std::string description = playlist.owner;
-				if (playlist.length > 0)
-				{
-					char buf[64];
-					snprintf(buf, sizeof(buf), ngettext("%i TRACK", "%i TRACKS", playlist.length), playlist.length);
-					description = description.empty() ? buf : description + " - " + buf;
-				}
-
-				if (playlist.id == startup)
-					description = _("PLAYS AT STARTUP") + (description.empty() ? "" : " - " + description);
-
-				addWithDescription(playlist.name, description, nullptr, [this, playlist] { playPlaylist(playlist); }, "", playlist.id == startup);
+				char count[64];
+				snprintf(count, sizeof(count), ngettext("%i PLAYLIST", "%i PLAYLISTS", (int)content.playlists.size()), (int)content.playlists.size());
+				auto playlists = content.playlists;
+				addWithDescription(_("ALL PLAYLISTS"), count, nullptr, [this, playlists] { showPlaylists(playlists); }, "", true);
 			}
+
+			addStartupPlaylist(mWindow, this, mService, content.playlists);
 		}
 
 		addGroup(_("SETTINGS"));
@@ -245,21 +236,100 @@ void GuiMusicPlayer::previous()
 		mService->previous();
 }
 
-// Plays now, and at every startup : the audio manager plays audio.<service>.playlist when the service starts
+static std::string playlistDescription(const MusicPlaylist& playlist)
+{
+	std::string description = playlist.owner;
+	if (playlist.length > 0)
+	{
+		char buf[64];
+		snprintf(buf, sizeof(buf), ngettext("%i TRACK", "%i TRACKS", playlist.length), playlist.length);
+		description = description.empty() ? buf : description + " - " + buf;
+	}
+
+	return description;
+}
+
+// The playlists in a list of their own : the one picked plays now, the startup one stays as it is
+void GuiMusicPlayer::showPlaylists(const std::vector<MusicPlaylist>& playlists)
+{
+	auto list = new GuiSettings(mWindow, _("PLAYLISTS"));
+
+	std::string startup = Settings::getInstance()->getString("audio." + mService->getId() + ".playlist");
+	auto status = mService->getStatus();
+	std::string playing = status.trackId.empty() ? "" : status.contextUri;
+	std::string cursor = playing.empty() ? startup : playing;
+
+	for (auto playlist : playlists)
+	{
+		std::string description = playlistDescription(playlist);
+		if (playlist.id == startup)
+			description = _("PLAYS AT STARTUP") + (description.empty() ? "" : " - " + description);
+		if (playlist.id == playing)
+			description = _("NOW PLAYING") + (description.empty() ? "" : " - " + description);
+
+		GuiMusicPlayer* player = this;
+		list->addWithDescription(playlist.name, description, nullptr, [player, list, playlist]
+		{
+			// The row goes with the list : copy what's needed before deleting it
+			GuiMusicPlayer* p = player;
+			GuiSettings* l = list;
+			MusicPlaylist picked = playlist;
+			delete l;
+			p->playPlaylist(picked);
+		}, "", playlist.id == cursor);
+	}
+
+	mWindow->pushGui(list);
+}
+
+// The startup playlist : what plays when the service starts (at boot), whatever was picked since
+std::shared_ptr<OptionListComponent<std::string>> GuiMusicPlayer::addStartupPlaylist(Window* window, GuiSettings* gui, MusicService* service, const std::vector<MusicPlaylist>& playlists)
+{
+	std::string setting = "audio." + service->getId() + ".playlist";
+	std::string startup = Settings::getInstance()->getString(setting);
+
+	std::vector<std::pair<std::string, std::string>> values = { { _("NONE"), "" } };
+	bool found = startup.empty();
+	for (auto playlist : playlists)
+	{
+		values.push_back(std::make_pair(playlist.name, playlist.id));
+		found = found || playlist.id == startup;
+	}
+
+	// Not in the list (it didn't load, or the playlist went) : keep it as it is
+	if (!found)
+		values.push_back(std::make_pair(_("SAVED PLAYLIST"), startup));
+
+	// Saved as soon as it changes, and never played from here
+	auto list = std::make_shared<OptionListComponent<std::string>>(window, _("PLAYLIST AT STARTUP"), false);
+	list->addRange(values, startup);
+	gui->addWithDescription(_("PLAYLIST AT STARTUP"), _("PLAYS WHEN BATOCERA STARTS"), list);
+	list->setSelectedChangedCallback([setting](const std::string& id)
+	{
+		if (Settings::getInstance()->getString(setting) == id)
+			return;
+
+		Settings::getInstance()->setString(setting, id);
+		Settings::getInstance()->saveFile();
+	});
+
+	return list;
+}
+
+// Plays now only : the audio manager plays the startup playlist (audio.<service>.playlist) when the service starts
 void GuiMusicPlayer::playPlaylist(const MusicPlaylist& playlist)
 {
-	Settings::getInstance()->setString("audio." + mService->getId() + ".playlist", playlist.id);
-
 	if (MusicService::getSelected() != mService && Settings::BackgroundMusic())
 	{
 		Settings::getInstance()->setString("audio.source", mService->getId());
 		Settings::getInstance()->saveFile();
 		AudioManager::getInstance()->changeSource();
+
+		// After the startup playlist the source change may queue
+		mService->play(playlist.id);
 	}
 	else
 	{
-		Settings::getInstance()->saveFile();
-
 		// The playlist already on carries on instead of starting over
 		auto status = mService->getStatus();
 		if (status.contextUri != playlist.id || status.trackId.empty())

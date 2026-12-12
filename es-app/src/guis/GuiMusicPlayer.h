@@ -3,17 +3,21 @@
 #define ES_APP_GUIS_GUI_MUSIC_PLAYER_H
 
 #include "guis/GuiSettings.h"
+#include "components/OptionListComponent.h"
 #include "streaming/MusicService.h"
 
 class MusicNowPlayingRow;
 
 // The music screen the now playing bar opens : what plays, the controls and the service's playlists.
-// The playlist picked plays now and at every startup.
+// A playlist picked in the list plays now. The startup playlist, set apart, plays when the service starts.
 class GuiMusicPlayer : public GuiSettings
 {
 public:
 	// service : nullptr for the local files only
 	static void show(Window* window, MusicService* service);
+
+	// The "playlist at startup" option, for this screen and the service settings
+	static std::shared_ptr<OptionListComponent<std::string>> addStartupPlaylist(Window* window, GuiSettings* gui, MusicService* service, const std::vector<MusicPlaylist>& playlists);
 
 	void update(int deltaTime) override;
 	bool input(InputConfig* config, Input input) override;
@@ -33,6 +37,7 @@ private:
 	void togglePause();
 	void next();
 	void previous();
+	void showPlaylists(const std::vector<MusicPlaylist>& playlists);
 	void playPlaylist(const MusicPlaylist& playlist);
 	void updateNowPlaying(bool force = false);
 

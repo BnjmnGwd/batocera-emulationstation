@@ -42,6 +42,7 @@
 #include "AudioManager.h"
 #include "FavoriteMusicManager.h"
 #include "guis/GuiFavoriteMusicSelector.h"
+#include "guis/GuiMusicPlayer.h"
 #include "guis/GuiMusicServicePairing.h"
 #include "streaming/MusicService.h"
 
@@ -4527,23 +4528,7 @@ void GuiMenu::openMusicServiceSettings(Window* window, MusicService* service)
 
 	s->addGroup(_("PLAYBACK"));
 
-	std::string playlistSetting = "audio." + service->getId() + ".playlist";
-
-	std::vector<std::pair<std::string, std::string>> playlists = { { _("NONE"), "" } };
-	for (auto playlist : service->getPlaylists())
-		playlists.push_back(std::make_pair(playlist.name, playlist.id));
-
-	auto playlist = s->addOptionList(_("PLAYLIST"), playlists, playlistSetting, true, nullptr);
-	playlist->setSelectedChangedCallback([service, playlistSetting](const std::string& id)
-	{
-		if (Settings::getInstance()->getString(playlistSetting) == id)
-			return;
-
-		Settings::getInstance()->setString(playlistSetting, id);
-		Settings::getInstance()->saveFile();
-		if (MusicService::getSelected() == service && Settings::BackgroundMusic())
-			service->play(id);
-	});
+	GuiMusicPlayer::addStartupPlaylist(window, s, service, service->getPlaylists());
 
 	if (MusicService::getSelected() == service && AudioManager::getInstance()->isStreaming())
 		s->addEntry(_("NEXT TRACK"), false, [service] { service->next(); });

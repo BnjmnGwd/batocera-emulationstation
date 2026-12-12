@@ -66,9 +66,13 @@ To list all your playlists, sign in once with Spotify's Web API:
 
 The service keeps the sign-in and only asks for read access to your playlists.
 
-To have a playlist start at boot, press up on the system view to reach the bar,
-press the confirm button to open the Spotify screen, and pick the playlist. The
-pick is saved as the startup playlist.
+To play a playlist, press up on the system view to reach the bar, press the
+confirm button to open the Spotify screen, then open All playlists and pick one.
+It plays straight away but doesn't change what plays at boot.
+
+To choose what plays at boot, set Playlist at startup on the same screen (or in
+the Spotify settings). After a reboot, that playlist plays again whatever you
+picked since.
 
 ## Files
 
