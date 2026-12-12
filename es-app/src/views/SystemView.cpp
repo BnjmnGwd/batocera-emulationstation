@@ -611,7 +611,8 @@ bool SystemView::inputNowPlaying(InputConfig* config, Input input)
 		NowPlaying::previous();
 	else if (config->isMappedLike("right", input))
 		NowPlaying::next();
-	else if (config->isMappedTo("y", input))
+	// Batocera names the face buttons by position (SNES) : on an Xbox pad "y" is the X button and "x" the Y one. Either plays or pauses
+	else if (config->isMappedTo("y", input) || config->isMappedTo("x", input))
 		NowPlaying::togglePause();
 	else if (config->isMappedTo(BUTTON_OK, input))
 		openMusicScreen();

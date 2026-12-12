@@ -330,7 +330,8 @@ void GuiMusicPlayer::update(int deltaTime)
 
 bool GuiMusicPlayer::input(InputConfig* config, Input input)
 {
-	if (input.value != 0 && config->isMappedTo("y", input))
+	// Either top or left face button : their names follow the SNES layout, not the pad's labels
+	if (input.value != 0 && (config->isMappedTo("y", input) || config->isMappedTo("x", input)))
 	{
 		togglePause();
 		return true;
