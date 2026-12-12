@@ -1,45 +1,88 @@
 # Spotify service
 
-Plays Spotify through EmulationStation's music. It runs
-[go-librespot](https://github.com/devgianlu/go-librespot) as a Spotify Connect
-speaker named "Batocera", with its REST API on `127.0.0.1:3678`. ES reads the
-track that is playing from it for the now playing bar and the Spotify screen.
+Plays Spotify through EmulationStation's music with
+[Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own
+headless Spotify Connect player for Linux. The device shows up in the Spotify app
+as a speaker named "Batocera". ES reads the track that is playing for the now
+playing bar and the Spotify screen.
 
-A Spotify Premium account is needed.
+`spotify-bridge.py` runs Soloist and gives ES the small REST API of its "spotify"
+music service on `127.0.0.1:3678`. It downloads Soloist from Spotify on the first
+start, starts it again if it stops, and gets a new build when Spotify expires the
+old one (builds last 90 days). Only the Python standard library is used.
+
+A Spotify Premium account is needed. Soloist has builds for x86_64, arm64 and
+arm32 Linux.
+
+> Open-source Spotify players such as go-librespot no longer work for many
+> accounts: Spotify refuses to unlock their tracks ("failed retrieving aes key
+> with code 1"). Soloist is Spotify's own player, so it isn't affected.
 
 ## Install
 
 1. Copy `spotify` to `/userdata/system/services/spotify` and make it executable
    (`chmod +x`).
-2. In ES, open the main menu, then Sound Settings, and pick Spotify as the
-   music source. ES enables and starts the service. The first start downloads
-   go-librespot `v0.10.8` for the device's architecture, so the device needs
-   internet access.
-3. ES shows a code. Open the address it gives on a phone or computer, sign in
-   to Spotify and enter the code. The account is remembered after that.
+2. Copy `spotify-bridge.py` to `/userdata/system/spotify/spotify-bridge.py`.
+3. Create a Soloist API key at
+   [developer.spotify.com/dashboard/soloist](https://developer.spotify.com/dashboard/soloist).
+   Keep it private. Put it in `/userdata/system/configs/spotify/spotify.conf`:
+   ```
+   SOLOIST_API_KEY=<your key>
+   ```
+   You can also type it in ES when it asks for it.
+4. In ES, open the main menu, then Sound settings, then Music source, and pick
+   Spotify. ES starts the service. The first start downloads Soloist, so the
+   device needs internet access.
+5. ES asks you to open Spotify on your phone, tap the speaker icon and pick
+   Batocera. Do that once: Soloist remembers the account.
 
-To have a playlist start at boot, press up on the system view to reach the
-bar, press the confirm button to open the Spotify screen, and pick the
-playlist. The pick is saved as the startup playlist.
+## Playlists
+
+Soloist can't list your playlists. Without the next step, the Spotify screen
+lists the playlists this device has played, for example ones you started from
+the Spotify app.
+
+To list all your playlists, sign in once with Spotify's Web API:
+
+1. At [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard),
+   create an app with **Web API** ticked and the redirect URI
+   `http://127.0.0.1:8898/callback`. Note its Client ID.
+2. From a computer, connect to the device with the sign-in port forwarded:
+   ```
+   ssh -L 8898:127.0.0.1:8898 root@batocera.local
+   ```
+3. Run:
+   ```
+   /userdata/system/services/spotify link --client-id <Client ID>
+   ```
+4. Open the address it prints in a browser on that computer, and allow access.
+
+The service keeps the sign-in and only asks for read access to your playlists.
+
+To have a playlist start at boot, press up on the system view to reach the bar,
+press the confirm button to open the Spotify screen, and pick the playlist. The
+pick is saved as the startup playlist.
 
 ## Files
 
 | Path | What |
 | --- | --- |
-| `/userdata/system/spotify/go-librespot` | The daemon, downloaded on the first start |
-| `/userdata/system/configs/spotify/config.yml` | Written once, safe to edit |
-| `/userdata/system/configs/spotify/state.json` | The stored account |
-| `/userdata/system/logs/spotify.log` | The daemon's log |
+| `/userdata/system/spotify/soloist` | Spotify's player, downloaded from Spotify |
+| `/userdata/system/configs/spotify/spotify.conf` | `SOLOIST_API_KEY`, `DEVICE_NAME` (default Batocera), `WEBAPI_CLIENT_ID` |
+| `/userdata/system/configs/spotify/soloist/` | The Spotify Connect session |
+| `/userdata/system/configs/spotify/webapi.json` | The playlists sign-in |
+| `/userdata/system/cache/spotify/` | Playback cache, 300 MB at most |
+| `/userdata/system/logs/spotify.log` | The service's log |
 
 ## Commands
 
 ```
 batocera-services start spotify
 batocera-services stop spotify
-/userdata/system/services/spotify unlink   # forget the account, ask for a new code
-/userdata/system/services/spotify update   # download go-librespot again
-GO_LIBRESPOT_VERSION=v0.10.9 /userdata/system/services/spotify update   # another release
+/userdata/system/services/spotify info     # what the service sees
+/userdata/system/services/spotify unlink   # forget the account and the playlists sign-in
+/userdata/system/services/spotify update   # download Soloist again
 ```
 
-If Spotify can't be reached, for example before the network is up at boot,
-go-librespot quits. The service starts it again every 10 seconds.
+The API key goes on Soloist's command line, so other programs on the device can
+read it in the process list.

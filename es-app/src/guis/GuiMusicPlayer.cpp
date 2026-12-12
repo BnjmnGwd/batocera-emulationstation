@@ -349,6 +349,6 @@ std::vector<HelpPrompt> GuiMusicPlayer::getHelpPrompts()
 {
 	auto prompts = GuiSettings::getHelpPrompts();
 	prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE")));
-	prompts.push_back(HelpPrompt("l/r", _("PREVIOUS") + std::string("/") + _("NEXT")));
+	prompts.push_back(HelpPrompt("lr", _("PREVIOUS") + std::string("/") + _("NEXT")));
 	return prompts;
 }

@@ -7,8 +7,9 @@
 // A batocera service serving a local REST API on 127.0.0.1, the subset of go-librespot's that ES needs :
 // /status, /auth/code, /library/playlists and /player/{play,pause,resume,next,prev,volume},
 // plus /player/queue and /player/skipto for the control center.
-// batocera-musicd (radio, plex) serves it, and go-librespot itself (spotify) : its queue lists
-// next_tracks instead of items and it skips with /player/next {uri} instead of /player/skipto.
+// batocera-musicd (radio, plex) serves it, and services/spotify's bridge to Spotify Soloist (spotify),
+// which answers like go-librespot : its queue lists next_tracks instead of items and it skips with
+// /player/next {uri} instead of /player/skipto.
 class RestMusicService : public MusicService
 {
 public:

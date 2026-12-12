@@ -252,7 +252,7 @@ std::vector<MusicTrack> RestMusicService::getQueue(int count)
 	if (doc.Parse(content.c_str()).HasParseError() || !doc.IsObject())
 		return tracks;
 
-	// batocera-musicd : { items: [ track ] }, go-librespot : { prev_tracks, track, next_tracks: [ { uri, track } ] }
+	// batocera-musicd : { items: [ track ] }, spotify (go-librespot's format) : { prev_tracks, track, next_tracks: [ { uri, track } ] }
 	bool librespot = doc.HasMember("next_tracks");
 	const char* listName = librespot ? "next_tracks" : "items";
 	if (!doc.HasMember(listName) || !doc[listName].IsArray())
@@ -274,7 +274,7 @@ std::vector<MusicTrack> RestMusicService::getQueue(int count)
 		track.artist = getArtists(meta);
 		track.coverUrl = getString(meta, "album_cover_url");
 
-		// go-librespot fetches the metadata in the background : the entry has no name until then
+		// an entry can come without its metadata yet : no name until then
 		tracks.push_back(track);
 		uris.push_back(track.uri);
 	}

@@ -17,7 +17,7 @@ std::vector<MusicService*> MusicService::getAll()
 #ifdef BATOCERA
 	static std::vector<MusicService*> services =
 	{
-		new RestMusicService("spotify", "Spotify", 3678),	// go-librespot, a user service (see services/spotify)
+		new RestMusicService("spotify", "Spotify", 3678),	// Spotify Soloist, a user service (see services/spotify)
 		new RestMusicService("radio", "Internet Radio", 3679, LoginType::NONE),
 		new RestMusicService("plex", "Plex", 3680)
 	};

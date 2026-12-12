@@ -225,11 +225,20 @@ void GuiMusicServicePairing::update(int deltaTime)
 	switch (phase)
 	{
 	case Phase::WAITING:
-		mQrCode->setText(url);
-		mMessage->setText(
-			_("SCAN THE CODE WITH YOUR PHONE, OR OPEN") + "\n" + url + "\n" +
-			(code.empty() ? "" : _("AND ENTER THE CODE") + " " + code + "\n") +
-			_("WAITING FOR APPROVAL..."));
+		if (Utils::String::startsWith(url, "http://") || Utils::String::startsWith(url, "https://"))
+		{
+			mQrCode->setText(url);
+			mMessage->setText(
+				_("SCAN THE CODE WITH YOUR PHONE, OR OPEN") + "\n" + url + "\n" +
+				(code.empty() ? "" : _("AND ENTER THE CODE") + " " + code + "\n") +
+				_("WAITING FOR APPROVAL..."));
+		}
+		else
+		{
+			// Services paired from their own app (Spotify Connect) give the steps instead of an address
+			mQrCode->setText("");
+			mMessage->setText(Utils::String::toUpper(url) + "\n" + _("WAITING FOR APPROVAL..."));
+		}
 		break;
 
 	case Phase::LINKED:
