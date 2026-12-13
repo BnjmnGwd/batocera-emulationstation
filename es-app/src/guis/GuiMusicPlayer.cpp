@@ -873,6 +873,17 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 	mClock->setPosition(0, Math::round(sh * 0.028f));
 	mClock->setSize(sw, clockFont->getHeight());
 
+	// centre the whole stack vertically : as much room above the clock's digits as below the play button
+	float top = mClock->getPosition().y() + clockFont->getHeight() * 0.18f;
+	float bottom = mControls->getPosition().y() + mControls->getSize().y() / 2.0f + sh * 0.085f / 2.0f;
+	float shift = Math::round((sh - (bottom - top)) / 2.0f - top);
+
+	for (auto comp : std::vector<GuiComponent*> { mClock.get(), mCover.get(), mNote.get(), mTitle.get(), mArtist.get(), mPosition.get(), mDuration.get(), mControls.get() })
+		comp->setPosition(comp->getPosition().x(), comp->getPosition().y() + shift);
+
+	mCoverBox = Vector4f(mCoverBox.x(), mCoverBox.y() + shift, mCoverBox.z(), mCoverBox.w());
+	mProgressBox = Vector4f(mProgressBox.x(), mProgressBox.y() + shift, mProgressBox.z(), mProgressBox.w());
+
 	updateInfo(true);
 	updateClock();
 }
