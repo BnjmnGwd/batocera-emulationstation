@@ -653,7 +653,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "scrollbarCorner", FLOAT },
 		{ "scrollbarAlignment", STRING },		// left, right, outer left, outer right
 		{ "width", FLOAT },						// menu width, fraction of screen width (0 = default)
-		{ "maxHeight", FLOAT } } },				// menu max height, fraction of screen height
+		{ "maxHeight", FLOAT },
+		{ "contentPadding", FLOAT } } },		// inner padding between panel edge and content, fraction of screen height				// menu max height, fraction of screen height
 	{ "menuIcons", { 		
 		{ "iconSystem", PATH },
 		{ "iconUpdates", PATH },
@@ -2502,6 +2503,8 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Layout.width = elem->get<float>("width");
 		if (elem->has("maxHeight"))
 			Layout.maxHeight = elem->get<float>("maxHeight");
+		if (elem->has("contentPadding"))
+			Layout.contentPadding = elem->get<float>("contentPadding");
 
 		ThemeData::parseCustomShader(elem, &Background.shader, "fadeShader");
 		ThemeData::parseCustomShader(elem, &Background.menuShader, "menuShader");

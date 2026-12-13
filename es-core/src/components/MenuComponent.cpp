@@ -397,13 +397,15 @@ void MenuComponent::updateSize()
 	// the theme can ask for some air between the list and the buttons
 	const float bottomGap = menuTheme->Layout.rowPadding * Renderer::getScreenHeight() * 2.5f;
 
-	float height = TITLE_HEIGHT + mList->getTotalRowHeight() + getButtonGridHeight() + bottomGap + 2;
+	const float pad = menuTheme->Layout.contentPadding * Renderer::getScreenHeight();
+
+	float height = TITLE_HEIGHT + mList->getTotalRowHeight() + getButtonGridHeight() + bottomGap + pad * 2.0f + 2;
 	if (mTabs != nullptr && mTabs->size())
 		height += mTabs->getSize().y();
 
 	if(height > maxHeight)
 	{
-		height = TITLE_HEIGHT + getButtonGridHeight() + bottomGap;
+		height = TITLE_HEIGHT + getButtonGridHeight() + bottomGap + pad * 2.0f;
 		int i = 0;
 		while(i < mList->size())
 		{
@@ -453,7 +455,10 @@ void MenuComponent::onSizeChanged()
 		mGrid.setRowHeight(1, titleHeight * 2);
 	}
 
-	mGrid.setSize(mSize);
+	// padding between the panel edge and the content
+	const float pad = ThemeData::getMenuTheme()->Layout.contentPadding * Renderer::getScreenHeight();
+	mGrid.setPosition(pad, pad);
+	mGrid.setSize(mSize.x() - pad * 2.0f, mSize.y() - pad * 2.0f);
 
 	// Fix size if the Title Image replaces the title
 	if (mTitleImage != nullptr && (mTitle == nullptr || !mTitle->isVisible()))

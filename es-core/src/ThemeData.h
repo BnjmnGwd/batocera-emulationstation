@@ -205,6 +205,7 @@ public:
 			float maxHeight = 0;			// fraction of screen height, 0 = default
 			float rowPadding = 0;			// fraction of screen height
 			float selectorInset = 0;		// fraction of screen height
+			float contentPadding = 0;		// space between the panel edge and its content, fraction of screen height
 			std::string selectorImage;
 			Vector2f selectorCorner{ 24, 24 };
 			bool uppercase = true;
