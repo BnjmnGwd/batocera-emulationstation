@@ -3,6 +3,7 @@
 #include "resources/TextureResource.h"
 #include "Log.h"
 #include "ThemeData.h"
+#include "utils/StringUtil.h"
 
 NinePatchComponent::NinePatchComponent(Window* window, const std::string& path, unsigned int edgeColor, unsigned int centerColor) : GuiComponent(window),
 	mCornerSize(16, 16),
@@ -189,7 +190,15 @@ void NinePatchComponent::render(const Transform4x4f& parentTrans)
 		if (Renderer::getScreenRotate() == 0)
 		{
 			if (mPostProcessTextureId == (unsigned int)-1)
-				Renderer::postProcessShader(mCustomShader.path, x, y, w, h, mCustomShader.parameters, &mPostProcessTextureId);
+			{
+				// themes describe blur for a 1080p screen : keep the same look on bigger screens
+				auto parameters = mCustomShader.parameters;
+				auto blurIt = parameters.find("blur");
+				if (blurIt != parameters.end() && Renderer::getScreenHeight() > 1080)
+					blurIt->second = std::to_string(Utils::String::toFloat(blurIt->second) * Renderer::getScreenHeight() / 1080.0f);
+
+				Renderer::postProcessShader(mCustomShader.path, x, y, w, h, parameters, &mPostProcessTextureId);
+			}
 			
 			if (mPostProcessTextureId != (unsigned int) -1)
 			{
