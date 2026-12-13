@@ -105,11 +105,15 @@ void NinePatchComponent::buildVertices()
 	if (texSize.x() <= 0 || texSize.y() <= 0)
 		return;
 
-	const float imgSizeX[3] = { mCornerSize.x(), mSize.x() - mCornerSize.x() * 2 - mPadding.x() - mPadding.z(), mCornerSize.x()};
-	const float imgSizeY[3] = { mCornerSize.y(), mSize.y() - mCornerSize.y() * 2 - mPadding.y() - mPadding.w(), mCornerSize.y()};
+	// when the box is smaller than two corners, draw the corners smaller (not cropped) so the slices never overlap
+	const float drawCornerX = Math::min(mCornerSize.x(), Math::max(0.0f, (mSize.x() - mPadding.x() - mPadding.z()) / 2.0f));
+	const float drawCornerY = Math::min(mCornerSize.y(), Math::max(0.0f, (mSize.y() - mPadding.y() - mPadding.w()) / 2.0f));
+
+	const float imgSizeX[3] = { drawCornerX, mSize.x() - drawCornerX * 2 - mPadding.x() - mPadding.z(), drawCornerX };
+	const float imgSizeY[3] = { drawCornerY, mSize.y() - drawCornerY * 2 - mPadding.y() - mPadding.w(), drawCornerY };
 	const float imgPosX[3]  = { mPadding.x(), mPadding.y() + imgSizeX[0], mPadding.x() + imgSizeX[0] + imgSizeX[1] };
 	const float imgPosY[3]  = { mPadding.x(), mPadding.y() + imgSizeY[0], mPadding.y() + imgSizeY[0] + imgSizeY[1] };
-	
+
 	//the "1 +" in posY and "-" in sizeY is to deal with texture coordinates having a bottom left corner origin vs. verticies having a top left origin
 	const float texSizeX[3] = {  mCornerSize.x() / texSize.x(),  (texSize.x() - mCornerSize.x() * 2) / texSize.x(),  mCornerSize.x() / texSize.x() };
 	const float texSizeY[3] = { -mCornerSize.y() / texSize.y(), -(texSize.y() - mCornerSize.y() * 2) / texSize.y(), -mCornerSize.y() / texSize.y() };
