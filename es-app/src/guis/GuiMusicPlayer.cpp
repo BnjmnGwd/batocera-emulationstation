@@ -876,7 +876,7 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 	// centre the whole stack vertically : as much room above the clock's digits as below the play button
 	float top = mClock->getPosition().y() + clockFont->getHeight() * 0.18f;
 	float bottom = mControls->getPosition().y() + mControls->getSize().y() / 2.0f + sh * 0.085f / 2.0f;
-	float shift = Math::round((sh - (bottom - top)) / 2.0f - top);
+	float shift = Math::round((sh - (bottom - top)) / 2.0f - top + sh * 0.005f);	// the last term: measured, the glyphs sit lower in their box
 
 	for (auto comp : std::vector<GuiComponent*> { mClock.get(), mCover.get(), mNote.get(), mTitle.get(), mArtist.get(), mPosition.get(), mDuration.get(), mControls.get() })
 		comp->setPosition(comp->getPosition().x(), comp->getPosition().y() + shift);
