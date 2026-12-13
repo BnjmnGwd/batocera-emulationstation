@@ -20,7 +20,7 @@
 
 #define MENU_WIDTH (float)Math::min((int)Renderer::getScreenHeight(), (int)(Renderer::getScreenWidth() * 0.90f))
 #define COVER_SIZE (Renderer::getScreenHeight() * (96.0f / 720.0f))
-#define COVER_SPACER (Renderer::getScreenHeight() * (12.0f / 720.0f))
+#define COVER_SPACER (Renderer::getScreenHeight() * (24.0f / 720.0f))
 
 // The first row : cover, title, artist and playlist. A plays or pauses.
 class MusicNowPlayingRow : public ComponentGrid
@@ -56,6 +56,18 @@ public:
 
 		mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
 		setSize(0, height);
+	}
+
+	// The cover and the gap keep their size whatever the menu's width : themes can make the menus narrower
+	void onSizeChanged() override
+	{
+		if (mSize.x() > COVER_SIZE + COVER_SPACER)
+		{
+			setColWidthPerc(0, COVER_SIZE / mSize.x(), false);
+			setColWidthPerc(1, COVER_SPACER / mSize.x(), false);
+		}
+
+		ComponentGrid::onSizeChanged();
 	}
 
 	void set(const std::string& title, const std::string& artist, const std::string& context, const std::string& cover)
@@ -97,7 +109,6 @@ public:
 	{
 		auto theme = ThemeData::getMenuTheme();
 		mColor = theme->Text.color;
-		mSelectorColor = theme->Text.selectorColor;
 
 		auto font = Font::get((int)(theme->Text.font->getSize() * 1.4f), theme->Text.font->getPath());
 		const char* glyphs[] = { ICON_PREVIOUS, ICON_PLAY, ICON_NEXT };
@@ -171,17 +182,20 @@ public:
 	{
 		Transform4x4f trans = parentTrans * getTransform();
 
-		// The picked button in the text color, its icon in the row's
+		// Glass : the picked button is a see-through pill in the text color over the row's selector,
+		// its icon stays in the text color, the other icons fade a little
 		if (mFocused)
 		{
 			auto icon = mIcons[mSelected];
 			Renderer::setMatrix(trans);
-			Renderer::drawRoundRect(icon->getPosition().x(), icon->getPosition().y(), icon->getSize().x(), icon->getSize().y(), icon->getSize().y() * 0.25f, mColor);
+			Renderer::drawRoundRect(icon->getPosition().x(), icon->getPosition().y(), icon->getSize().x(), icon->getSize().y(), icon->getSize().y() / 2.0f, (mColor & 0xFFFFFF00) | 0x48);
 		}
 
+		unsigned char alpha = mColor & 0xFF;
 		for (int i = 0; i < 3; i++)
 		{
-			mIcons[i]->setColor(mFocused && i == mSelected ? (mSelectorColor | 0xFF) : mColor);
+			bool faded = mFocused && i != mSelected;
+			mIcons[i]->setColor(faded ? (mColor & 0xFFFFFF00) | (unsigned char)(alpha * 0.55f) : mColor);
 			mIcons[i]->render(trans);
 		}
 	}
@@ -206,7 +220,6 @@ private:
 	bool mFocused;
 	bool mPlaying;
 	unsigned int mColor;
-	unsigned int mSelectorColor;
 };
 
 void GuiMusicPlayer::show(Window* window, MusicService* service)
@@ -300,7 +313,7 @@ GuiMusicPlayer::GuiMusicPlayer(Window* window, MusicService* service, const Cont
 				char count[64];
 				snprintf(count, sizeof(count), ngettext("%i PLAYLIST", "%i PLAYLISTS", (int)content.playlists.size()), (int)content.playlists.size());
 				auto playlists = content.playlists;
-				addWithDescription(_("ALL PLAYLISTS"), count, nullptr, [this, playlists] { showPlaylists(playlists); }, "", true);
+				addWithDescription(_("ALL PLAYLISTS"), count, nullptr, [this, playlists] { showPlaylists(playlists); });
 			}
 
 			addStartupPlaylist(mWindow, this, mService, content.playlists);
