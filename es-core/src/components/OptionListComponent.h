@@ -106,10 +106,10 @@ private:
 				else
 				{
 					if (!it->description.empty())
-						row.addElement(std::make_shared<MultiLineMenuEntry>(mWindow, Utils::String::toUpper(it->name), it->description), true);
+						row.addElement(std::make_shared<MultiLineMenuEntry>(mWindow, ThemeData::getMenuTheme()->menuCase(it->name), it->description), true);
 					else
 					{
-						auto text = std::make_shared<TextComponent>(mWindow, e.treeChild ? "      " + Utils::String::toUpper(it->name) : Utils::String::toUpper(it->name), font, color);
+						auto text = std::make_shared<TextComponent>(mWindow, e.treeChild ? "      " + ThemeData::getMenuTheme()->menuCase(it->name) : ThemeData::getMenuTheme()->menuCase(it->name), font, color);
 						if (EsLocale::isRTL())
 							text->setHorizontalAlignment(Alignment::ALIGN_RIGHT);
 
@@ -716,7 +716,7 @@ private:
 			{
 				if(it->selected)
 				{
-					mText.setText(Utils::String::toUpper(it->name));
+					mText.setText(ThemeData::getMenuTheme()->menuCase(it->name));
 					mText.setSize(0, mText.getSize().y());
 					setSize(mText.getSize().x() + mLeftArrow.getSize().x() + mRightArrow.getSize().x() + 24, mText.getSize().y());
 					onSizeChanged();

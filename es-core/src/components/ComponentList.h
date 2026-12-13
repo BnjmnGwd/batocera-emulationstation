@@ -3,6 +3,7 @@
 #define ES_CORE_COMPONENTS_COMPONENT_LIST_H
 
 #include "IList.h"
+#include "components/NinePatchComponent.h"
 #include "LocaleES.h"
 #include "components/ScrollbarComponent.h"
 #include "math/Vector2i.h"
@@ -145,6 +146,7 @@ private:
 	std::function<void(CursorState state)> mCursorChangedCallback;
 
 	ScrollbarComponent mScrollbar;
+	NinePatchComponent mSelectorPatch;
 	int		  mHotRow;
 	int		  mPressedRow;
 	Vector2i  mPressedPoint;

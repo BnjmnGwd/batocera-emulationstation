@@ -147,7 +147,7 @@ void GuiSettings::addSubMenu(const std::string& label, const std::function<void(
 
 	auto theme = ThemeData::getMenuTheme();
 
-	auto entryMenu = std::make_shared<TextComponent>(mWindow, label, theme->Text.font, theme->Text.color);
+	auto entryMenu = std::make_shared<TextComponent>(mWindow, theme->menuCase(label), theme->Text.font, theme->Text.color);
 	if (EsLocale::isRTL())
 		entryMenu->setHorizontalAlignment(Alignment::ALIGN_RIGHT);
 
@@ -339,8 +339,8 @@ void GuiSettings::addFileBrowser(const std::string& title, const std::string& se
 
 	ComponentListRow row;
 
-	auto lbl = std::make_shared<TextComponent>(window, Utils::String::toUpper(title), theme->Text.font, theme->Text.color);
-	lbl->setSize(theme->Text.font->sizeText(Utils::String::toUpper(title) + "  ").x(), 0);
+	auto lbl = std::make_shared<TextComponent>(window, theme->menuCase(title), theme->Text.font, theme->Text.color);
+	lbl->setSize(theme->Text.font->sizeText(theme->menuCase(title) + "  ").x(), 0);
 	row.addElement(lbl, false); // label
 
 	std::shared_ptr<TextComponent> ed = std::make_shared<TextComponent>(window, "", theme->Text.font, theme->Text.color, ALIGN_RIGHT);

@@ -70,7 +70,7 @@ void ButtonComponent::onOpacityChanged()
 
 void ButtonComponent::setText(const std::string& text, const std::string& helpText, bool upperCase)
 {
-	mText = upperCase ? Utils::String::toUpper(text) : text;
+	mText = upperCase ? ThemeData::getMenuTheme()->menuCase(text) : text;
 	mHelpText = helpText;
 	
 	mTextCache = std::unique_ptr<TextCache>(mFont->buildTextCache(mText, 0, 0, getCurTextColor()));

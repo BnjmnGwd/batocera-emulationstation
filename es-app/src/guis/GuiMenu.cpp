@@ -337,7 +337,7 @@ void GuiMenu::addEntry(const std::string& name, bool add_arrow, const std::funct
 
 	MenuComponent::addMenuIcon(mWindow, row, iconName);
 
-	auto text = std::make_shared<TextComponent>(mWindow, name, font, color);
+	auto text = std::make_shared<TextComponent>(mWindow, theme->menuCase(name), font, color);
 	row.addElement(text, true);
 
 	if (EsLocale::isRTL())

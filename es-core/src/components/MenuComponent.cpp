@@ -185,7 +185,7 @@ void MenuComponent::addWithLabel(const std::string& label, const std::shared_ptr
 
 	addMenuIcon(mWindow, row, iconName);
 
-	auto text = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), theme->Text.font, theme->Text.color);
+	auto text = std::make_shared<TextComponent>(mWindow, theme->menuCase(label), theme->Text.font, theme->Text.color);
 	row.addElement(text, true);
 
 	if (EsLocale::isRTL())
@@ -213,10 +213,10 @@ void MenuComponent::addWithDescription(const std::string& label, const std::stri
 		if (!multiLine)
 			mList->setUpdateType(ComponentListFlags::UpdateType::UPDATE_ALWAYS);			
 
-		row.addElement(std::make_shared<MultiLineMenuEntry>(mWindow, Utils::String::toUpper(label), description, multiLine), true);
+		row.addElement(std::make_shared<MultiLineMenuEntry>(mWindow, theme->menuCase(label), description, multiLine), true);
 	}
 	else {
-	  auto entry = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), theme->Text.font, theme->Text.color);
+	  auto entry = std::make_shared<TextComponent>(mWindow, theme->menuCase(label), theme->Text.font, theme->Text.color);
 	  if (EsLocale::isRTL())
 	    entry->setHorizontalAlignment(Alignment::ALIGN_RIGHT);
 	  row.addElement(entry, true);
@@ -243,7 +243,7 @@ void MenuComponent::addEntry(const std::string& name, bool add_arrow, const std:
 
 	addMenuIcon(mWindow, row, iconName);
 
-	auto text = std::make_shared<TextComponent>(mWindow, name, font, color);
+	auto text = std::make_shared<TextComponent>(mWindow, theme->menuCase(name), font, color);
 	row.addElement(text, true);
 
 	if (EsLocale::isRTL())
@@ -267,7 +267,7 @@ void MenuComponent::addEntry(const std::string& name, bool add_arrow, const std:
 
 void MenuComponent::setTitle(const std::string& title, const std::shared_ptr<Font>& font)
 {
-	mTitle->setText(Utils::String::toUpper(title));
+	mTitle->setText(ThemeData::getMenuTheme()->menuCase(title));
 	
 	if (font != nullptr)
 		mTitle->setFont(font);
@@ -309,6 +309,8 @@ void MenuComponent::setTitleImage(std::shared_ptr<ImageComponent> titleImage, bo
 	else
 	{
 		float width = (float)Math::min((int)Renderer::getScreenHeight(), (int)(Renderer::getScreenWidth() * 0.90f));
+		if (ThemeData::getMenuTheme()->Layout.width > 0)
+			width = Renderer::getScreenWidth() * ThemeData::getMenuTheme()->Layout.width;
 		float iw = TITLE_HEIGHT / width;
 
 		mTitleImage->setMaxSize(1.3f * iw * mSize.x(), TITLE_HEIGHT);
@@ -342,7 +344,7 @@ void MenuComponent::setSubTitle(const std::string& text)
 		auto theme = ThemeData::getMenuTheme();
 
 		mSubtitle = std::make_shared<TextComponent>(mWindow, 
-			Utils::String::toUpper(Utils::FileSystem::getFileName(text)),
+			ThemeData::getMenuTheme()->menuCase(Utils::FileSystem::getFileName(text)),
 			theme->TextSmall.font, theme->TextSmall.color, ALIGN_CENTER);
 
 		mHeaderGrid->setEntry(mSubtitle, Vector2i(0, 1), false, true);
@@ -389,15 +391,19 @@ void MenuComponent::updateSize()
 		return;
 	}
 
-	const float maxHeight = mMaxHeight <= 0 ? Renderer::getScreenHeight() * 0.75f : mMaxHeight;
+	auto menuTheme = ThemeData::getMenuTheme();
+	const float maxHeight = mMaxHeight <= 0 ? Renderer::getScreenHeight() * (menuTheme->Layout.maxHeight > 0 ? menuTheme->Layout.maxHeight : 0.75f) : mMaxHeight;
 
-	float height = TITLE_HEIGHT + mList->getTotalRowHeight() + getButtonGridHeight() + 2;
+	// the theme can ask for some air between the list and the buttons
+	const float bottomGap = menuTheme->Layout.rowPadding * Renderer::getScreenHeight() * 2.5f;
+
+	float height = TITLE_HEIGHT + mList->getTotalRowHeight() + getButtonGridHeight() + bottomGap + 2;
 	if (mTabs != nullptr && mTabs->size())
 		height += mTabs->getSize().y();
 
 	if(height > maxHeight)
 	{
-		height = TITLE_HEIGHT + getButtonGridHeight();
+		height = TITLE_HEIGHT + getButtonGridHeight() + bottomGap;
 		int i = 0;
 		while(i < mList->size())
 		{
@@ -411,6 +417,8 @@ void MenuComponent::updateSize()
 	}
 
 	float width = (float)Math::min((int)Renderer::getScreenHeight(), (int)(Renderer::getScreenWidth() * 0.90f));
+	if (menuTheme->Layout.width > 0)
+		width = Renderer::getScreenWidth() * menuTheme->Layout.width;
 	setSize(width, height);
 	
 	if (mTitleImage != nullptr && mTitle != nullptr && mTitle->isVisible())
@@ -465,7 +473,7 @@ void MenuComponent::clearButtons()
 
 void MenuComponent::addButton(const std::string& name, const std::string& helpText, const std::function<void()>& callback)
 {
-	mButtons.push_back(std::make_shared<ButtonComponent>(mWindow, Utils::String::toUpper(name), helpText, callback));
+	mButtons.push_back(std::make_shared<ButtonComponent>(mWindow, ThemeData::getMenuTheme()->menuCase(name), helpText, callback));
 	updateGrid();
 	updateSize();
 }

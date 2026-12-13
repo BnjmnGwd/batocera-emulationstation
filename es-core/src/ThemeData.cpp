@@ -623,6 +623,11 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "selectorColorEnd", COLOR },
 		{ "selectorGradientType", STRING },		// horizontal, selectorGradientType
 		{ "selectedColor", COLOR },
+		{ "selectorImage", PATH },				// rounded 9-patch drawn behind the selected row
+		{ "selectorCornerSize", NORMALIZED_PAIR },
+		{ "selectorInset", FLOAT },				// horizontal/vertical inset of the selector, fraction of screen height
+		{ "rowPadding", FLOAT },				// extra height around every selectable row, fraction of screen height
+		{ "uppercase", BOOLEAN },				// false keeps labels in their own case
 		{ "color", COLOR } } },
 	{ "menuTextSmall", {
 		{ "fontPath", PATH },
@@ -646,7 +651,9 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "scrollbarColor", COLOR },
 		{ "scrollbarSize", FLOAT },
 		{ "scrollbarCorner", FLOAT },
-		{ "scrollbarAlignment", STRING } } },		// left, right, outer left, outer right
+		{ "scrollbarAlignment", STRING },		// left, right, outer left, outer right
+		{ "width", FLOAT },						// menu width, fraction of screen width (0 = default)
+		{ "maxHeight", FLOAT } } },				// menu max height, fraction of screen height
 	{ "menuIcons", { 		
 		{ "iconSystem", PATH },
 		{ "iconUpdates", PATH },
@@ -2491,6 +2498,11 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 		if (elem->has("scrollbarAlignment"))
 			Background.scrollbarAlignment = elem->get<std::string>("scrollbarAlignment");
 
+		if (elem->has("width"))
+			Layout.width = elem->get<float>("width");
+		if (elem->has("maxHeight"))
+			Layout.maxHeight = elem->get<float>("maxHeight");
+
 		ThemeData::parseCustomShader(elem, &Background.shader, "fadeShader");
 		ThemeData::parseCustomShader(elem, &Background.menuShader, "menuShader");
 	}
@@ -2574,6 +2586,16 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Text.selectorGradientColor = elem->get<unsigned int>("selectorColorEnd");
 		if (elem->has("selectorGradientType"))
 			Text.selectorGradientType = (elem->get<std::string>("selectorGradientType").compare("horizontal"));
+		if (elem->has("selectorImage") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("selectorImage")))
+			Layout.selectorImage = elem->get<std::string>("selectorImage");
+		if (elem->has("selectorCornerSize"))
+			Layout.selectorCorner = elem->get<Vector2f>("selectorCornerSize");
+		if (elem->has("selectorInset"))
+			Layout.selectorInset = elem->get<float>("selectorInset");
+		if (elem->has("rowPadding"))
+			Layout.rowPadding = elem->get<float>("rowPadding");
+		if (elem->has("uppercase"))
+			Layout.uppercase = elem->get<bool>("uppercase");
 	}
 
 
@@ -2657,6 +2679,60 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 	std::string auto_lang = ":/auto_" + language + ".svg";
 	if(ResourceManager::getInstance()->fileExists(auto_lang))
 	  Icons.onoffauto = auto_lang;
+}
+
+std::string ThemeData::ThemeMenu::menuCase(const std::string& text) const
+{
+	if (Layout.uppercase)
+		return Utils::String::toUpper(text);
+
+	// Labels are written in capitals in the source : show them as sentences, but keep acronyms
+	if (text.empty() || Utils::String::toUpper(text) != text || Utils::String::toLower(text) == text)
+		return text;
+
+	static const char* keep[] = { "ES", "TV", "UI", "IP", "OK", "ID", "USB", "BIOS", "CPU", "GPU", "RAM", "HDMI", "LAN", "SSH", "DNS", "FTP", "CRT",
+		"RGB", "API", "PIN", "MAC", "NTP", "NAS", "DHCP", "SMB", "SD", "SSD", "HDD", "PS", "GBA", "NES", "SNES", "PC", "DVD", "CD", "OSD", "WPA",
+		"SSID", "LED", "RGUI", "VRR", "HD", "FPS", "MB", "GB", "TB", "RA", "BIOSES", "RTC", "NTSC", "PAL", "ROM", "ROMS", "AI", "3D", "2D", nullptr };
+
+	std::string result;
+	std::string word;
+	bool first = true;
+	auto flush = [&]()
+	{
+		if (word.empty())
+			return;
+
+		bool isAcronym = false;
+		for (int i = 0; keep[i] != nullptr; i++)
+			if (word == keep[i])
+				isAcronym = true;
+
+		std::string w = isAcronym ? word : Utils::String::toLower(word);
+		if (first && !isAcronym)
+		{
+			// capitalise first letter (ASCII only; other scripts are left as they are)
+			if (!w.empty() && w[0] >= 'a' && w[0] <= 'z')
+				w[0] = (char)(w[0] - 'a' + 'A');
+		}
+
+		result += w;
+		word.clear();
+		first = false;
+	};
+
+	for (char c : text)
+	{
+		if (c == ' ' || c == '-' || c == '/' || c == '&' || c == '(' || c == ')' || c == ':' || c == ',' || c == '.')
+		{
+			flush();
+			result += c;
+		}
+		else
+			word += c;
+	}
+	flush();
+
+	return result;
 }
 
 void ThemeData::setDefaultTheme(ThemeData* theme) 

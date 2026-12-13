@@ -10,7 +10,7 @@
 
 #define TOTAL_HORIZONTAL_PADDING_PX 20
 
-ComponentList::ComponentList(Window* window) : IList<ComponentListRow, std::string>(window, LIST_SCROLL_STYLE_SLOW, LIST_NEVER_LOOP), mScrollbar(window)
+ComponentList::ComponentList(Window* window) : IList<ComponentListRow, std::string>(window, LIST_SCROLL_STYLE_SLOW, LIST_NEVER_LOOP), mScrollbar(window), mSelectorPatch(window)
 {
 	mHotRow = -1;
 	mPressedRow = -1;
@@ -77,7 +77,7 @@ void ComponentList::addGroup(const std::string& label, bool forceVisible)
 
 	ComponentListRow row;
 
-	auto group = std::make_shared<TextComponent>(mWindow, label, theme->Group.font, theme->Group.color);
+	auto group = std::make_shared<TextComponent>(mWindow, theme->menuCase(label), theme->Group.font, theme->Group.color);
 
 	if (EsLocale::isRTL() && ((Alignment)theme->Group.alignment) == Alignment::ALIGN_LEFT)
 		group->setHorizontalAlignment(Alignment::ALIGN_RIGHT);
@@ -362,7 +362,19 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 			{
 				Renderer::setMatrix(trans);
 
-				if (selectorColor != bgColor && (selectorColor & 0xFF) != 0)
+				if (!menuTheme->Layout.selectorImage.empty())
+				{
+					const float inset = menuTheme->Layout.selectorInset * Renderer::getScreenHeight();
+					mSelectorPatch.setImagePath(menuTheme->Layout.selectorImage, false);
+					mSelectorPatch.setCornerSize(menuTheme->Layout.selectorCorner);
+					mSelectorPatch.setEdgeColor(selectorColor);
+					mSelectorPatch.setCenterColor(selectorColor);
+					mSelectorPatch.setOpacity((unsigned char)(255.0f * opacity));
+					mSelectorPatch.setPosition(inset, mSelectorBarOffset + inset);
+					mSelectorPatch.setSize(mSize.x() - inset * 2.0f, rowHeight - inset * 2.0f);
+					mSelectorPatch.render(trans);
+				}
+				else if (selectorColor != bgColor && (selectorColor & 0xFF) != 0)
 				{
 					Renderer::setMatrix(trans);
 					Renderer::drawRect(0.0f, mSelectorBarOffset, mSize.x(), rowHeight,
@@ -463,10 +475,8 @@ float ComponentList::getRowHeight(const ComponentListRow& row) const
 	int sz = row.elements.size();
 	if (sz == 0)
 		return 0;
-	else if (sz == 1)
-		return row.elements[0].component->getSize().y();
 
-	// returns the highest component height found in the row
+	// the highest component height found in the row
 	float height = 0;
 
 	for(auto& elem : row.elements)
@@ -475,6 +485,12 @@ float ComponentList::getRowHeight(const ComponentListRow& row) const
 		if (h > height)
 			height = h;
 	}
+
+	// theme can ask for more air around selectable rows
+	if (row.selectable)
+		height += ThemeData::getMenuTheme()->Layout.rowPadding * Renderer::getScreenHeight() * 2.0f;
+	else if (row.group)
+		height += ThemeData::getMenuTheme()->Layout.rowPadding * Renderer::getScreenHeight() * 1.4f;
 
 	return height;
 }

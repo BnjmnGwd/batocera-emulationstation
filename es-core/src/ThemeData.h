@@ -199,6 +199,21 @@ public:
 		ButtonElement Button { ":/button.png", ":/button_filled.png", Vector2f(16,16) };
 		GridElement Grid { false, 0xC6C7C6FF };
 
+		struct MenuLayout
+		{
+			float width = 0;				// fraction of screen width, 0 = default
+			float maxHeight = 0;			// fraction of screen height, 0 = default
+			float rowPadding = 0;			// fraction of screen height
+			float selectorInset = 0;		// fraction of screen height
+			std::string selectorImage;
+			Vector2f selectorCorner{ 24, 24 };
+			bool uppercase = true;
+		};
+
+		MenuLayout Layout;
+
+		std::string menuCase(const std::string& text) const;
+
 		std::string getMenuIcon(const std::string name)
 		{
 			auto it = mMenuIcons.find(name);
