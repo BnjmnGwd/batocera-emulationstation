@@ -145,6 +145,7 @@ void Settings::setDefaults()
 	mBoolMap["SplashScreenProgress"] = true;
 	mBoolMap["StartupOnGameList"] = false;
 	mStringMap["StartupSystem"] = "lastsystem";
+	mBoolMap["KodiInCarousel"] = true;
 	mStringMap["ShowTags"] = "";
 	mBoolMap["UseFileCache"] = true;
 

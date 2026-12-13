@@ -110,6 +110,24 @@ void ViewController::goToStart(bool forceImmediate)
 	if (requestedSystem == "lastsystem")
 		requestedSystem = Settings::getInstance()->getString("LastSystem");
 
+	// At boot, the Kodi entry is highlighted unless a specific start system was picked
+	static bool firstStart = true;
+	if (firstStart)
+	{
+		firstStart = false;
+
+		auto kodi = SystemData::getSystem("kodi");
+		if (kodi != nullptr && kodi->isKodiLauncher() && kodi->isVisible() && Settings::getInstance()->getString("StartupSystem") == "lastsystem")
+			requestedSystem = "kodi";
+	}
+
+	auto startSystem = SystemData::getSystem(requestedSystem);
+	if (startSystem != nullptr && startSystem->isKodiLauncher())
+	{
+		goToSystemView(startSystem, forceImmediate);
+		return;
+	}
+
 	if("" != requestedSystem && "retropie" != requestedSystem)
 	{
 		auto system = SystemData::getSystem(requestedSystem);
@@ -208,6 +226,14 @@ void ViewController::goToSystemView(SystemData* system, bool forceImmediate)
 	playViewTransition(forceImmediate);
 }
 
+void ViewController::launchKodi()
+{
+#ifdef _ENABLE_KODI_
+	if (!ApiSystem::getInstance()->launchKodi(mWindow))
+		LOG(LogWarning) << "Kodi terminated with non-zero result!";
+#endif
+}
+
 void ViewController::goToNextGameList()
 {
 	assert(mState.viewing == GAME_LIST);
@@ -240,6 +266,13 @@ void ViewController::goToGameList(SystemData* system, bool forceImmediate)
 {
 	if (system == nullptr)
 		return;
+
+	// The Kodi entry has no game list: picking it opens Kodi
+	if (system->isKodiLauncher())
+	{
+		launchKodi();
+		return;
+	}
 
 	SystemData* destinationSystem = system;
 	FolderData* collectionFolder = nullptr;
@@ -1133,7 +1166,7 @@ void ViewController::preload()
 
 	for(auto it = SystemData::sSystemVector.cbegin(); it != SystemData::sSystemVector.cend(); it++)
 	{		
-		if ((*it)->isGroupChildSystem() || !(*it)->isVisible())
+		if ((*it)->isGroupChildSystem() || !(*it)->isVisible() || (*it)->isKodiLauncher())
 		{
 			i++;
 			continue;
