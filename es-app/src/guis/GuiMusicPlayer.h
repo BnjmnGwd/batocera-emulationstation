@@ -7,6 +7,7 @@
 #include "streaming/MusicService.h"
 
 class MusicNowPlayingRow;
+class MusicControlsRow;
 
 // The music screen the now playing bar opens : what plays, the controls and the service's playlists.
 // A playlist picked in the list plays now. The startup playlist, set apart, plays when the service starts.
@@ -44,6 +45,7 @@ private:
 
 	MusicService* mService;
 	std::shared_ptr<MusicNowPlayingRow> mNowPlaying;
+	std::shared_ptr<MusicControlsRow> mControls;
 	std::string mSignature;
 	int mCheckTime;
 };

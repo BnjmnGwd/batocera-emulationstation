@@ -605,12 +605,9 @@ bool SystemView::inputNowPlaying(InputConfig* config, Input input)
 	if (input.value == 0)
 		return true;
 
+	// Left and right do nothing here : the tracks are skipped from the Spotify screen
 	if (config->isMappedLike("down", input) || config->isMappedTo(BUTTON_BACK, input))
 		setNowPlayingFocus(false);
-	else if (config->isMappedLike("left", input))
-		NowPlaying::previous();
-	else if (config->isMappedLike("right", input))
-		NowPlaying::next();
 	// Batocera names the face buttons by position (SNES) : on an Xbox pad "y" is the X button and "x" the Y one. Either plays or pauses
 	else if (config->isMappedTo("y", input) || config->isMappedTo("x", input))
 		NowPlaying::togglePause();
@@ -620,8 +617,10 @@ bool SystemView::inputNowPlaying(InputConfig* config, Input input)
 	return true;
 }
 
+// Leaving the screen goes back to the carousel, not to the bar
 void SystemView::openMusicScreen()
 {
+	setNowPlayingFocus(false);
 	GuiMusicPlayer::show(mWindow, NowPlaying::getMusicScreenService());
 }
 
@@ -1060,7 +1059,6 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
 		auto service = NowPlaying::getMusicScreenService();
 
 		std::vector<HelpPrompt> prompts;
-		prompts.push_back(HelpPrompt("left/right", _("PREVIOUS") + std::string("/") + _("NEXT")));
 		prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE"), [&] { NowPlaying::togglePause(); }));
 		prompts.push_back(HelpPrompt(BUTTON_OK, service != nullptr ? Utils::String::toUpper(service->getName()) : _("MUSIC"), [&] { openMusicScreen(); }));
 		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setNowPlayingFocus(false); }));

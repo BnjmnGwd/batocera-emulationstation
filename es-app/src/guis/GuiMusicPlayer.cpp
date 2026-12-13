@@ -87,6 +87,128 @@ private:
 	std::string mCoverPath;
 };
 
+// Previous, play/pause and next as icons on one row : left and right pick one, the confirm button presses it.
+// The icons are FontAwesome glyphs, a fallback font ES ships.
+class MusicControlsRow : public GuiComponent
+{
+public:
+	MusicControlsRow(Window* window, const std::function<void()>& previous, const std::function<void()>& togglePause, const std::function<void()>& next)
+		: GuiComponent(window), mSelected(1), mFocused(false), mPlaying(false)
+	{
+		auto theme = ThemeData::getMenuTheme();
+		mColor = theme->Text.color;
+		mSelectorColor = theme->Text.selectorColor;
+
+		auto font = Font::get((int)(theme->Text.font->getSize() * 1.4f), theme->Text.font->getPath());
+		const char* glyphs[] = { ICON_PREVIOUS, ICON_PLAY, ICON_NEXT };
+		for (int i = 0; i < 3; i++)
+		{
+			mIcons[i] = std::make_shared<TextComponent>(window, glyphs[i], font, mColor, ALIGN_CENTER);
+			addChild(mIcons[i].get());
+		}
+
+		mActions[0] = previous;
+		mActions[1] = togglePause;
+		mActions[2] = next;
+
+		setSize(0, font->getHeight() * 1.6f);
+	}
+
+	void setPlaying(bool playing)
+	{
+		if (playing == mPlaying)
+			return;
+
+		mPlaying = playing;
+		mIcons[1]->setText(playing ? ICON_PAUSE : ICON_PLAY);
+	}
+
+	void onSizeChanged() override
+	{
+		float width = mSize.y() * 1.5f;
+		float gap = mSize.y() * 0.4f;
+		float left = (mSize.x() - 3.0f * width - 2.0f * gap) / 2.0f;
+
+		for (int i = 0; i < 3; i++)
+		{
+			mIcons[i]->setPosition(left + i * (width + gap), mSize.y() * 0.1f);
+			mIcons[i]->setSize(width, mSize.y() * 0.8f);
+		}
+	}
+
+	// The menu sets the text color : the focused row's, or the others'
+	void setColor(unsigned int color) override { mColor = color; }
+	void onFocusGained() override { mFocused = true; }
+	void onFocusLost() override { mFocused = false; }
+
+	bool input(InputConfig* config, Input input) override
+	{
+		if (input.value == 0)
+			return false;
+
+		if (config->isMappedLike("left", input))
+		{
+			mSelected = Math::max(0, mSelected - 1);
+			return true;
+		}
+
+		if (config->isMappedLike("right", input))
+		{
+			mSelected = Math::min(2, mSelected + 1);
+			return true;
+		}
+
+		if (config->isMappedTo(BUTTON_OK, input))
+		{
+			mActions[mSelected]();
+			return true;
+		}
+
+		return false;
+	}
+
+	void render(const Transform4x4f& parentTrans) override
+	{
+		Transform4x4f trans = parentTrans * getTransform();
+
+		// The picked button in the text color, its icon in the row's
+		if (mFocused)
+		{
+			auto icon = mIcons[mSelected];
+			Renderer::setMatrix(trans);
+			Renderer::drawRoundRect(icon->getPosition().x(), icon->getPosition().y(), icon->getSize().x(), icon->getSize().y(), icon->getSize().y() * 0.25f, mColor);
+		}
+
+		for (int i = 0; i < 3; i++)
+		{
+			mIcons[i]->setColor(mFocused && i == mSelected ? (mSelectorColor | 0xFF) : mColor);
+			mIcons[i]->render(trans);
+		}
+	}
+
+	std::vector<HelpPrompt> getHelpPrompts() override
+	{
+		std::vector<HelpPrompt> prompts;
+		prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
+		prompts.push_back(HelpPrompt(BUTTON_OK, _("SELECT")));
+		return prompts;
+	}
+
+private:
+	static constexpr const char* ICON_PREVIOUS = "\uf048";
+	static constexpr const char* ICON_PLAY = "\uf04b";
+	static constexpr const char* ICON_PAUSE = "\uf04c";
+	static constexpr const char* ICON_NEXT = "\uf051";
+
+	std::shared_ptr<TextComponent> mIcons[3];
+	std::function<void()> mActions[3];
+	int mSelected;
+	bool mFocused;
+	bool mPlaying;
+	unsigned int mColor;
+	unsigned int mSelectorColor;
+};
+
 void GuiMusicPlayer::show(Window* window, MusicService* service)
 {
 	if (service == nullptr)
@@ -133,9 +255,12 @@ GuiMusicPlayer::GuiMusicPlayer(Window* window, MusicService* service, const Cont
 	row.makeAcceptInputHandler([this] { togglePause(); });
 	addRow(row);
 
-	addEntry(_("PLAY") + " / " + _("PAUSE"), false, [this] { togglePause(); });
-	addEntry(_("NEXT TRACK"), false, [this] { next(); });
-	addEntry(_("PREVIOUS TRACK"), false, [this] { previous(); });
+	mControls = std::make_shared<MusicControlsRow>(mWindow, [this] { previous(); }, [this] { togglePause(); }, [this] { next(); });
+	ComponentListRow controls;
+	controls.addElement(mControls, true);
+	auto controlsRow = mControls;
+	controls.input_handler = [controlsRow](InputConfig* config, Input input) { return controlsRow->input(config, input); };
+	addRow(controls);
 
 	if (mService != nullptr)
 	{
@@ -446,6 +571,7 @@ void GuiMusicPlayer::updateNowPlaying(bool force)
 		return;
 
 	mSignature = signature;
+	mControls->setPlaying(playing);
 
 	if (title.empty())
 	{
