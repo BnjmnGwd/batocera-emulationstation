@@ -452,6 +452,18 @@ void CollectionSystemManager::updateSystemsList()
 				sysIt++;
 		}
 	}
+
+	// Kodi always comes first in the carousel
+	for (auto sysIt = SystemData::sSystemVector.cbegin(); sysIt != SystemData::sSystemVector.cend(); sysIt++)
+	{
+		if ((*sysIt)->isKodiLauncher())
+		{
+			SystemData* kodi = (*sysIt);
+			SystemData::sSystemVector.erase(sysIt);
+			SystemData::sSystemVector.insert(SystemData::sSystemVector.begin(), kodi);
+			break;
+		}
+	}
 }
 
 /* Methods to manage collection files related to a source FileData */
