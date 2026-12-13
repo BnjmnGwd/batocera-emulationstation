@@ -34,6 +34,8 @@
 #include "streaming/NowPlaying.h"
 #include "guis/GuiMusicPlayer.h"
 
+#define ROW_NOWPLAYING "nowplaying"
+
 SystemView::SystemView(Window* window) : GuiComponent(window),
 	mViewNeedsReload(true),
 	mSystemInfo(window, _("SYSTEM INFO"), Font::get(FONT_SIZE_SMALL), 0x33333300, ALIGN_CENTER), mYButton("y")
@@ -53,7 +55,6 @@ SystemView::SystemView(Window* window) : GuiComponent(window),
 	mSystemInfoDelay = 2000;
 	mSystemInfoCountOnly = false;
 
-	mNowPlayingFocused = false;
 	mMusicCheckTime = 0;
 
 	mLockCamOffsetChanges = false;
@@ -206,7 +207,7 @@ void SystemView::loadExtras(SystemData* system)
 void SystemView::populate()
 {
 	// The bar's components are about to be replaced
-	mNowPlayingFocused = false;
+	mRowFocus.clear();
 	NowPlaying::focused = false;
 	mMusicSignature.clear();
 
@@ -390,7 +391,7 @@ SystemData* SystemView::getSelected()
 
 bool SystemView::input(InputConfig* config, Input input)
 {
-	if (mNowPlayingFocused && inputNowPlaying(config, input))
+	if (!mRowFocus.empty() && inputRow(config, input))
 		return true;
 
 	if (mYButton.isShortPressed(config, input))
@@ -431,11 +432,11 @@ bool SystemView::input(InputConfig* config, Input input)
 					mCarousel.moveSelectionBy(cursor - mCursor);
 					return true;
 				}
-				// Up reaches the now playing bar above the carousel, when the theme has one
-				if (config->isMappedLike("up", input) && hasNowPlayingBar())
+				// Up reaches the row above the carousel ( now playing bar, widgets ), when the theme has one
+				if (config->isMappedLike("up", input) && !getRowItems().empty())
 				{
 					mCarousel.stopScrolling();
-					setNowPlayingFocus(true);
+					focusRow();
 					return true;
 				}
 				if ((Settings::getInstance()->getBool("QuickSystemSelect") && config->isMappedLike("up", input)) || config->isMappedTo("pageup", input))
@@ -544,33 +545,76 @@ bool SystemView::input(InputConfig* config, Input input)
 	return GuiComponent::input(config, input);
 }
 
-std::vector<GuiComponent*> SystemView::getNowPlayingElements()
+// The row above the carousel : the now playing bar ( extras named "nowplaying..." ) and the widget buttons
+// ( extras named "widget<id>...", e.g. widgetpower, widgetpowerIcon : the id is the lowercase run after "widget" ).
+// The theme places them : the row's order is their order on screen, left to right.
+static std::string getRowItemId(const std::string& tag)
+{
+	std::string lower = Utils::String::toLower(tag);
+	if (Utils::String::startsWith(lower, "nowplaying"))
+		return ROW_NOWPLAYING;
+
+	if (!Utils::String::startsWith(lower, "widget"))
+		return "";
+
+	std::string id;
+	for (size_t i = 6; i < tag.size() && ((tag[i] >= 'a' && tag[i] <= 'z') || (tag[i] >= '0' && tag[i] <= '9')); i++)
+		id += tag[i];
+
+	return id.empty() ? "" : "widget" + id;
+}
+
+std::vector<GuiComponent*> SystemView::getRowElements(const std::string& id)
 {
 	std::vector<GuiComponent*> ret;
 
 	int cursor = mCarousel.getCursorIndex();
-	if (cursor < 0 || cursor >= mEntries.size())
+	if (id.empty() || cursor < 0 || cursor >= mEntries.size())
 		return ret;
 
 	for (auto extra : mEntries[cursor].backgroundExtras)
-		if (Utils::String::startsWith(Utils::String::toLower(extra->getTag()), "nowplaying"))
+		if (getRowItemId(extra->getTag()) == id)
 			ret.push_back(extra);
 
 	return ret;
 }
 
-// The theme decides when the bar shows ( e.g. <visible>{music:active}</visible> ) : up does nothing while it's hidden
-bool SystemView::hasNowPlayingBar()
+// The items with something visible, left to right
+std::vector<std::string> SystemView::getRowItems()
 {
-	for (auto extra : getNowPlayingElements())
-		if (extra->isVisible())
-			return true;
+	std::vector<std::pair<float, std::string>> items;
 
-	return false;
+	int cursor = mCarousel.getCursorIndex();
+	if (cursor >= 0 && cursor < mEntries.size())
+	{
+		std::map<std::string, float> left;
+		for (auto extra : mEntries[cursor].backgroundExtras)
+		{
+			std::string id = getRowItemId(extra->getTag());
+			if (id.empty() || !extra->isVisible())
+				continue;
+
+			float x = extra->getPosition().x() - extra->getOrigin().x() * extra->getSize().x();
+			auto it = left.find(id);
+			if (it == left.cend() || x < it->second)
+				left[id] = x;
+		}
+
+		for (auto item : left)
+			items.push_back(std::make_pair(item.second, item.first));
+	}
+
+	std::sort(items.begin(), items.end());
+
+	std::vector<std::string> ret;
+	for (auto item : items)
+		ret.push_back(item.second);
+
+	return ret;
 }
 
-// The theme animates the focus with "focus" and "unfocus" storyboards on the bar's elements and their children
-static void playNowPlayingStoryboard(GuiComponent* comp, bool focus)
+// The theme animates the focus with "focus" and "unfocus" storyboards on the item's elements and their children
+static void playRowStoryboard(GuiComponent* comp, bool focus)
 {
 	if (comp->selectStoryboard(focus ? "focus" : "unfocus"))
 		comp->startStoryboard();
@@ -578,25 +622,66 @@ static void playNowPlayingStoryboard(GuiComponent* comp, bool focus)
 		comp->deselectStoryboard();	// back to the properties the focus storyboard started from
 
 	for (int i = 0; i < comp->getChildCount(); i++)
-		playNowPlayingStoryboard(comp->getChild(i), focus);
+		playRowStoryboard(comp->getChild(i), focus);
 }
 
-void SystemView::setNowPlayingFocus(bool focus)
+// id : the row item to focus, empty to give the focus back to the carousel
+void SystemView::setRowFocus(const std::string& id)
 {
-	if (mNowPlayingFocused == focus)
+	if (mRowFocus == id)
 		return;
 
-	mNowPlayingFocused = focus;
-	NowPlaying::focused = focus;
+	for (auto extra : getRowElements(mRowFocus))
+		playRowStoryboard(extra, false);
 
-	for (auto extra : getNowPlayingElements())
-		playNowPlayingStoryboard(extra, focus);
+	mRowFocus = id;
+	NowPlaying::focused = (id == ROW_NOWPLAYING);
+
+	for (auto extra : getRowElements(mRowFocus))
+		playRowStoryboard(extra, true);
 
 	updateMusicBindings(true);
 	updateHelpPrompts();
 }
 
-bool SystemView::inputNowPlaying(InputConfig* config, Input input)
+// Up from the carousel : the now playing bar, or the first item when the theme hides the bar
+bool SystemView::focusRow()
+{
+	auto items = getRowItems();
+	if (items.empty())
+		return false;
+
+	if (std::find(items.cbegin(), items.cend(), ROW_NOWPLAYING) != items.cend())
+		setRowFocus(ROW_NOWPLAYING);
+	else
+		setRowFocus(items[items.size() / 2]);
+
+	return true;
+}
+
+void SystemView::moveRowFocus(int direction)
+{
+	auto items = getRowItems();
+	auto it = std::find(items.cbegin(), items.cend(), mRowFocus);
+	if (it == items.cend())
+		return;
+
+	int index = (int)(it - items.cbegin()) + direction;
+	if (index >= 0 && index < items.size())
+		setRowFocus(items[index]);
+}
+
+void SystemView::activateWidget(const std::string& id)
+{
+	if (id == "widgetpower")
+		GuiMenu::openQuitMenu_static(mWindow);
+	else if (id == "widgetart" || id == "widgetalbumart")
+		GuiAlbumArt::show(mWindow);
+
+	// widgetfreeview, widgetbatohot : placeholders for now
+}
+
+bool SystemView::inputRow(InputConfig* config, Input input)
 {
 	// The quit menu stays one press away
 	if (config->isMappedTo("select", input))
@@ -606,14 +691,29 @@ bool SystemView::inputNowPlaying(InputConfig* config, Input input)
 	if (input.value == 0)
 		return true;
 
-	// Left and right do nothing here : the tracks are skipped from the Spotify screen
 	if (config->isMappedLike("down", input) || config->isMappedTo(BUTTON_BACK, input))
-		setNowPlayingFocus(false);
-	// Batocera names the face buttons by position (SNES) : on an Xbox pad "y" is the X button and "x" the Y one. Either plays or pauses
-	else if (config->isMappedTo("y", input) || config->isMappedTo("x", input))
-		NowPlaying::togglePause();
+		setRowFocus("");
+	else if (config->isMappedLike("left", input))
+		moveRowFocus(-1);
+	else if (config->isMappedLike("right", input))
+		moveRowFocus(1);
+	else if (mRowFocus == ROW_NOWPLAYING)
+	{
+		// Batocera names the face buttons by position (SNES) : on an Xbox pad "y" is the X button and "x" the Y one. Either plays or pauses
+		if (config->isMappedTo("y", input) || config->isMappedTo("x", input))
+			NowPlaying::togglePause();
+		else if (config->isMappedTo(BUTTON_OK, input))
+			openMusicScreen();
+	}
 	else if (config->isMappedTo(BUTTON_OK, input))
-		openMusicScreen();
+	{
+		std::string id = mRowFocus;
+		// The screens it opens return to the carousel, as the music screen does
+		if (id == "widgetpower" || id == "widgetart" || id == "widgetalbumart")
+			setRowFocus("");
+
+		activateWidget(id);
+	}
 
 	return true;
 }
@@ -621,7 +721,7 @@ bool SystemView::inputNowPlaying(InputConfig* config, Input input)
 // Leaving the screen goes back to the carousel, not to the bar
 void SystemView::openMusicScreen()
 {
-	setNowPlayingFocus(false);
+	setRowFocus("");
 	GuiMusicPlayer::show(mWindow, NowPlaying::getMusicScreenService());
 }
 
@@ -791,12 +891,13 @@ void SystemView::update(int deltaTime)
 		mMusicCheckTime = 0;
 		updateMusicBindings();
 
-		bool hasBar = hasNowPlayingBar();
+		auto items = getRowItems();
+		bool hasBar = std::find(items.cbegin(), items.cend(), ROW_NOWPLAYING) != items.cend();
 		NowPlaying::barShown = hasBar && isShowing() && !mDisable && !mScreensaverActive;
 
 		// e.g. the theme hides the bar when the music stops
-		if (mNowPlayingFocused && !hasBar)
-			setNowPlayingFocus(false);
+		if (!mRowFocus.empty() && std::find(items.cbegin(), items.cend(), mRowFocus) == items.cend())
+			setRowFocus("");
 	}
 
 	mCarousel.update(deltaTime);
@@ -1084,14 +1185,27 @@ void SystemView::render(const Transform4x4f& parentTrans)
 
 std::vector<HelpPrompt> SystemView::getHelpPrompts()
 {
-	if (mNowPlayingFocused)
+	if (!mRowFocus.empty() && mRowFocus != ROW_NOWPLAYING)
+	{
+		std::vector<HelpPrompt> prompts;
+		prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
+		if (mRowFocus == "widgetpower")
+			prompts.push_back(HelpPrompt(BUTTON_OK, _("QUIT"), [&] { setRowFocus(""); GuiMenu::openQuitMenu_static(mWindow); }));
+		else if (mRowFocus == "widgetart" || mRowFocus == "widgetalbumart")
+			prompts.push_back(HelpPrompt(BUTTON_OK, _("OPEN"), [&] { setRowFocus(""); GuiAlbumArt::show(mWindow); }));
+		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setRowFocus(""); }));
+		return prompts;
+	}
+
+	if (mRowFocus == ROW_NOWPLAYING)
 	{
 		auto service = NowPlaying::getMusicScreenService();
 
 		std::vector<HelpPrompt> prompts;
+		prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
 		prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE"), [&] { NowPlaying::togglePause(); }));
 		prompts.push_back(HelpPrompt(BUTTON_OK, service != nullptr ? Utils::String::toUpper(service->getName()) : _("MUSIC"), [&] { openMusicScreen(); }));
-		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setNowPlayingFocus(false); }));
+		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setRowFocus(""); }));
 		return prompts;
 	}
 
@@ -1653,7 +1767,7 @@ void SystemView::onShow()
 
 void SystemView::onHide()
 {
-	setNowPlayingFocus(false);
+	setRowFocus("");
 	NowPlaying::barShown = false;
 
 	GuiComponent::onHide();

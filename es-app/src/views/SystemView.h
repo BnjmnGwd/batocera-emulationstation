@@ -102,11 +102,15 @@ private:
 	void	 getDefaultElements(void);
 	void	 getCarouselFromTheme(const ThemeData::ThemeElement* elem);
 
-	// Now playing bar : the extras named "nowplaying..." of the selected system, focused by pressing up
-	std::vector<GuiComponent*> getNowPlayingElements();
-	bool	 hasNowPlayingBar();
-	void	 setNowPlayingFocus(bool focus);
-	bool	 inputNowPlaying(InputConfig* config, Input input);
+	// Row above the carousel, focused by pressing up : the now playing bar ( extras named "nowplaying..." )
+	// and the widget buttons ( extras named "widget<id>..." ) of the selected system
+	std::vector<GuiComponent*> getRowElements(const std::string& id);
+	std::vector<std::string> getRowItems();
+	bool	 focusRow();
+	void	 setRowFocus(const std::string& id);
+	void	 moveRowFocus(int direction);
+	void	 activateWidget(const std::string& id);
+	bool	 inputRow(InputConfig* config, Input input);
 	void	 updateMusicBindings(bool force = false);
 	void	 updateTimeBindings(bool force = false);
 	void	 openMusicScreen();
@@ -147,7 +151,7 @@ private:
 	float			mSystemInfoDelay;
 	bool			mSystemInfoCountOnly;
 
-	bool			mNowPlayingFocused;
+	std::string		mRowFocus;	// the focused row item, empty when the carousel has the focus
 	int				mMusicCheckTime;
 	std::string		mMusicSignature;
 	int				mTimeCheckTime = 0;

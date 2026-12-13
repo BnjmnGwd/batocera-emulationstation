@@ -756,7 +756,7 @@ void Window::render()
 	}
 
 	// clock 
-	if (Settings::DrawClock() && mClock && (mGuiStack.size() < 2 || !Renderer::ScreenSettings::fullScreenMenus()))
+	if (Settings::DrawClock() && mClock && (mGuiStack.size() < 2 || !Renderer::ScreenSettings::fullScreenMenus()) && (mGuiStack.empty() || mGuiStack.back()->showsWindowClock()))
 		mClock->render(transform);
 
 	if (Settings::ShowControllerActivity() && mControllerActivity != nullptr && (mGuiStack.size() < 2 || !Renderer::isSmallScreen()))
