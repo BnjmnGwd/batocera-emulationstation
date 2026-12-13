@@ -810,7 +810,8 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 			mBackground->setPosition(0, 0);
 			mBackground->setResize(sw, sh);
 			mBackground->applyTheme(theme, "system", "albumartBackground", ThemeFlags::ALL);
-			// e.g. a path that follows the time of day
+			// e.g. a path that follows the time of day : bindings are only resolved on theme extras
+			mBackground->setExtraType(ExtraType::EXTRA);
 			BindingManager::updateBindings(mBackground.get(), system);
 			mHasBackground = !mBackground->getImagePath().empty();
 		}
