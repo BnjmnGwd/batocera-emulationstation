@@ -18,6 +18,7 @@
 #include "Settings.h"
 #include "Window.h"
 #include "utils/StringUtil.h"
+#include "utils/TimeUtil.h"
 #include "ThemeData.h"
 #include "views/ViewController.h"
 #include "ImageIO.h"
@@ -776,14 +777,14 @@ std::vector<HelpPrompt> GuiMusicPlayer::getHelpPrompts()
 
 #define ART_TOP 0.10f			// the cover's top, a share of the screen height
 #define ART_SIZE 0.50f			// the cover's side, a share of the screen height
-#define ICON_NOTE ""
+#define ICON_NOTE "\xEF\x80\x81"	// FontAwesome music note, U+F001
 
 void GuiAlbumArt::show(Window* window)
 {
 	window->pushGui(new GuiAlbumArt(window));
 }
 
-GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), mHasBackground(false)
+GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), mClockTime(0), mHasBackground(false)
 {
 	float sw = Renderer::getScreenWidth();
 	float sh = Renderer::getScreenHeight();
@@ -862,7 +863,26 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 	mControls->setPosition(Math::round((sw - mControls->getSize().x()) / 2.0f), Math::round(y));
 	mControls->onFocusGained();
 
+	// the time, centred at the top : it replaces the window's corner clock on this screen
+	auto clockFont = Font::get((int)(sh * 0.030f), fontPath);
+	mClock = std::make_shared<TextComponent>(window, "", clockFont, 0xFFFFFFD0, ALIGN_CENTER);
+	mClock->setPosition(0, Math::round(sh * 0.028f));
+	mClock->setSize(sw, clockFont->getHeight());
+
 	updateInfo(true);
+	updateClock();
+}
+
+void GuiAlbumArt::updateClock()
+{
+	if (!Settings::DrawClock())
+	{
+		mClock->setText("");
+		return;
+	}
+
+	time_t now = time(0);
+	mClock->setText(Utils::Time::timeToString(now, Settings::ClockMode12() ? "%I:%M %p" : "%H:%M"));
 }
 
 static std::string formatTime(int seconds)
@@ -886,7 +906,7 @@ void GuiAlbumArt::updateInfo(bool force)
 	mSignature = signature;
 	mMusic = music;
 
-	mControls->setPlaying(music.playing);
+	mControls->setPlaying(music.active && music.playing);
 
 	if (music.active)
 	{
@@ -895,7 +915,11 @@ void GuiAlbumArt::updateInfo(bool force)
 	}
 	else
 	{
-		mTitle->setText(_("NOTHING IS PLAYING"));
+		// sentence case, like the glass menus
+		std::string idle = Utils::String::toLower(_("NOTHING IS PLAYING"));
+		if (!idle.empty())
+			idle[0] = toupper(idle[0]);
+		mTitle->setText(idle);
 		mArtist->setText("");
 	}
 
@@ -929,6 +953,13 @@ void GuiAlbumArt::update(int deltaTime)
 	{
 		mCheckTime = 0;
 		updateInfo();
+	}
+
+	mClockTime += deltaTime;
+	if (mClockTime >= 1000)
+	{
+		mClockTime = 0;
+		updateClock();
 	}
 }
 
@@ -1004,6 +1035,7 @@ void GuiAlbumArt::render(const Transform4x4f& parentTrans)
 		mNote->render(trans);
 	}
 
+	mClock->render(trans);
 	mTitle->render(trans);
 	mArtist->render(trans);
 
@@ -1023,13 +1055,8 @@ void GuiAlbumArt::render(const Transform4x4f& parentTrans)
 	mControls->render(trans);
 }
 
+// No footer on this screen : the controls are on screen, back closes it
 std::vector<HelpPrompt> GuiAlbumArt::getHelpPrompts()
 {
-	std::vector<HelpPrompt> prompts;
-	prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
-	prompts.push_back(HelpPrompt(BUTTON_OK, _("SELECT")));
-	prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE")));
-	prompts.push_back(HelpPrompt("lr", _("PREVIOUS") + std::string("/") + _("NEXT")));
-	prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK")));
-	return prompts;
+	return std::vector<HelpPrompt>();
 }

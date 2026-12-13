@@ -216,6 +216,9 @@ public:
 	virtual bool	onMouseClick(int button, bool pressed, int x, int y);
 	virtual bool	onAction(const std::string& action);
 
+	// false when this window draws the clock itself, so the window's corner clock doesn't show over it
+	virtual bool	showsWindowClock() { return true; }
+
 	virtual void	updateBindings(IBindable* bindable);
 	std::vector<GuiComponent*> enumerateExtraChildrens();
 

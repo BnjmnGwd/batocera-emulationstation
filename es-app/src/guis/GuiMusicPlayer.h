@@ -65,9 +65,11 @@ public:
 	bool input(InputConfig* config, Input input) override;
 	void render(const Transform4x4f& parentTrans) override;
 	std::vector<HelpPrompt> getHelpPrompts() override;
+	bool showsWindowClock() override { return false; }
 
 private:
 	GuiAlbumArt(Window* window);
+	void updateClock();
 	void updateInfo(bool force = false);
 
 	std::shared_ptr<ImageComponent> mBackground;
@@ -77,6 +79,8 @@ private:
 	std::shared_ptr<TextComponent> mArtist;
 	std::shared_ptr<TextComponent> mPosition;
 	std::shared_ptr<TextComponent> mDuration;
+	std::shared_ptr<TextComponent> mClock;
+	int mClockTime;
 	std::shared_ptr<MusicControlsRow> mControls;
 
 	Vector4f mCoverBox;		// x, y, width, height
