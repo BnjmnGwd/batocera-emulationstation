@@ -690,6 +690,11 @@ void GuiComponent::stopStoryboard()
 		mStoryboardAnimator->stop();
 }
 
+bool GuiComponent::isStoryBoardSelected(const std::string& name)
+{
+	return mStoryboardAnimator != nullptr && mStoryboardAnimator->getName() == name;
+}
+
 void GuiComponent::startStoryboard()
 {
 	if (mStoryboardAnimator)

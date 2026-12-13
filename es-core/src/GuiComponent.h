@@ -179,6 +179,7 @@ public:
 	bool			currentStoryBoardHasProperty(const std::string& propertyName);
 	virtual bool	storyBoardExists(const std::string& name = "", const std::string& propertyName = "");
 	bool			isStoryBoardRunning(const std::string& name = "");
+	bool			isStoryBoardSelected(const std::string& name);	// the selected storyboard, running or finished
 
 	// Clipping
 	Vector4f&		getClipRect() { return mClipRect; }
