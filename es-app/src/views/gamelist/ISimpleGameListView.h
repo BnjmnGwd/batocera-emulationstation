@@ -94,6 +94,8 @@ protected:
 
 	std::vector<GuiComponent*> mThemeExtras;
 	std::atomic<bool> mNetworkBindingsDirty{false};
+	int				  mTimeCheckTime = 1000;
+	std::string		  mTimeScene;
 
 	std::stack<FileData*> mCursorStack;
 

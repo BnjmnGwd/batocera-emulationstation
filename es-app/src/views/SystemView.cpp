@@ -26,6 +26,7 @@
 #include "guis/GuiTextEditPopupKeyboard.h"
 #include "TextToSpeech.h"
 #include "BindingManager.h"
+#include "TimeOfDay.h"
 #include "guis/GuiRetroAchievements.h"
 #include "components/CarouselComponent.h"
 #include "watchers/NetworkStateWatcher.h"
@@ -650,6 +651,28 @@ void SystemView::updateMusicBindings(bool force)
 		BindingManager::updateBindings(extra, system);
 }
 
+// The time-of-day scene changes with the clock, or when its settings change : refresh the extras that use it
+void SystemView::updateTimeBindings(bool force)
+{
+	std::string scene = TimeOfDay::current();
+	if (!force && scene == mTimeScene)
+		return;
+
+	mTimeScene = scene;
+
+	int cursor = mCarousel.getCursorIndex();
+	if (cursor < 0 || cursor >= mEntries.size())
+		return;
+
+	auto system = getSelected();
+	if (system == nullptr)
+		return;
+
+	for (auto extra : mEntries[cursor].backgroundExtras)
+		if (BindingManager::hasTimeBindings(extra))
+			BindingManager::updateBindings(extra, system);
+}
+
 bool SystemView::showNavigationBar()
 {
 	if (!SystemData::IsManufacturerSupported)
@@ -753,6 +776,13 @@ void SystemView::update(int deltaTime)
 	// Watcher notifications arrive on a worker thread; refresh the theme here.
 	if (mNetworkBindingsDirty.exchange(false))
 		updateExtraTextBinding();
+
+	mTimeCheckTime += deltaTime;
+	if (mTimeCheckTime >= 1000)
+	{
+		mTimeCheckTime = 0;
+		updateTimeBindings();
+	}
 
 	// The music services poll their daemon on their own thread : only read what they got
 	mMusicCheckTime += deltaTime;
@@ -1611,6 +1641,7 @@ void SystemView::onShow()
 	mCarousel.onShow();
 
 	activateExtras(mCarousel.getCursorIndex());
+	updateTimeBindings(true);
 
 	for (auto sb : mStaticBackgrounds)
 		sb->onShow();

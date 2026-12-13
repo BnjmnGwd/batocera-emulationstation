@@ -49,7 +49,8 @@ private:
         void openCollectionSystemSettings();
         void openConfigInput(); 
         void openScraperSettings();
-        void openScreensaverOptions();  
+        void openScreensaverOptions();
+        void openTimeOfDaySettings();  
         void openSoundSettings();
         void openUISettings();
         void openUpdatesSettings(bool selectTorrentService = false);

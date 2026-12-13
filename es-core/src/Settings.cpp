@@ -196,6 +196,11 @@ void Settings::setDefaults()
 	mBoolMap["MoveCarousel"] = true;
 	mBoolMap["SaveGamelistsOnExit"] = true;
 	mStringMap["ShowBattery"] = "text";
+	mStringMap["tod.mode"] = "auto";
+	mStringMap["tod.sunrise"] = "06:00";
+	mStringMap["tod.day"] = "09:00";
+	mStringMap["tod.dusk"] = "18:00";
+	mStringMap["tod.night"] = "21:00";
 	mBoolMap["CheckBiosesAtLaunch"] = true;
 	mBoolMap["RemoveMultiDiskContent"] = true;
 	mBoolMap["PackGamelists"] = false;

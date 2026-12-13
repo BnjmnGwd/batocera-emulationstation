@@ -4156,6 +4156,34 @@ void GuiMenu::openThemeConfiguration(Window* mWindow, GuiComponent* s, std::shar
 	mWindow->pushGui(themeconfig);
 }
 
+// The theme shows the background of the current time of day ({global:timeScene}) : when each one starts is set here
+void GuiMenu::openTimeOfDaySettings()
+{
+	auto s = new GuiSettings(mWindow, _("TIME OF DAY BACKGROUNDS").c_str());
+
+	s->addOptionList(_("BACKGROUND"), _("Follow the clock, or keep one background."),
+		{ { _("follow the clock"), "auto" }, { _("always sunrise"), "sunrise" }, { _("always day"), "day" }, { _("always dusk"), "dusk" }, { _("always night"), "night" } },
+		"tod.mode", true, nullptr);
+
+	// every half hour
+	std::vector<std::pair<std::string, std::string>> times;
+	for (int h = 0; h < 24; h++)
+		for (int m = 0; m < 60; m += 30)
+		{
+			char buffer[8];
+			snprintf(buffer, sizeof(buffer), "%02d:%02d", h, m);
+			times.push_back({ buffer, buffer });
+		}
+
+	s->addGroup(_("STARTS AT"));
+	s->addOptionList(_("SUNRISE"), times, "tod.sunrise", true);
+	s->addOptionList(_("DAY"), times, "tod.day", true);
+	s->addOptionList(_("DUSK"), times, "tod.dusk", true);
+	s->addOptionList(_("NIGHT"), times, "tod.night", true);
+
+	mWindow->pushGui(s);
+}
+
 void GuiMenu::openUISettings()
 {
 	auto pthis = this;
@@ -4273,6 +4301,7 @@ void GuiMenu::openUISettings()
 
 	s->addGroup(_("DISPLAY OPTIONS"));
 	s->addEntry(_("SCREENSAVER SETTINGS"), true, std::bind(&GuiMenu::openScreensaverOptions, this));
+	s->addEntry(_("TIME OF DAY BACKGROUNDS"), true, std::bind(&GuiMenu::openTimeOfDaySettings, this));
 	s->addOptionList(_("LIST TRANSITION"), { { _("auto"), "auto" },{ _("fade"), "fade" },{ _("slide"), "slide" },{ _("fade & slide"), "fade & slide" },{ _("instant"), "instant" } }, "TransitionStyle", true);
 	s->addOptionList(_("GAME LAUNCH TRANSITION"), { { _("auto"), "auto" },{ _("fade"), "fade" },{ _("fast fade"), "fast fade" },{ _("slide"), "slide" },{ _("fast slide"), "fast slide" },{ _("instant"), "instant" } }, "GameTransitionStyle", true);
 

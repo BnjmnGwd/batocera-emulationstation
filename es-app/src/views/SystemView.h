@@ -108,6 +108,7 @@ private:
 	void	 setNowPlayingFocus(bool focus);
 	bool	 inputNowPlaying(InputConfig* config, Input input);
 	void	 updateMusicBindings(bool force = false);
+	void	 updateTimeBindings(bool force = false);
 	void	 openMusicScreen();
 
 	void	 renderCarousel(const Transform4x4f& parentTrans);
@@ -149,6 +150,8 @@ private:
 	bool			mNowPlayingFocused;
 	int				mMusicCheckTime;
 	std::string		mMusicSignature;
+	int				mTimeCheckTime = 0;
+	std::string		mTimeScene;
 
 	std::string		mExtraTransitionType;
 	float			mExtraTransitionSpeed;

@@ -5,6 +5,7 @@ set(CORE_HEADERS
 	${CMAKE_CURRENT_SOURCE_DIR}/src/AudioManager.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FavoriteMusicManager.h
 	${CMAKE_CURRENT_SOURCE_DIR}/src/BindingManager.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/TimeOfDay.h
 	${CMAKE_CURRENT_SOURCE_DIR}/src/CECInput.h
 	${CMAKE_CURRENT_SOURCE_DIR}/src/GuiComponent.h
 	${CMAKE_CURRENT_SOURCE_DIR}/src/HelpStyle.h
@@ -149,6 +150,7 @@ set(CORE_HEADERS
 set(CORE_SOURCES	
 	${CMAKE_CURRENT_SOURCE_DIR}/src/AudioManager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FavoriteMusicManager.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/src/TimeOfDay.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/BindingManager.cpp	
 	${CMAKE_CURRENT_SOURCE_DIR}/src/CECInput.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/GuiComponent.cpp

@@ -12,6 +12,7 @@
 #include "SystemConf.h"
 #include "utils/MathExpr.h"
 #include "streaming/NowPlaying.h"
+#include "TimeOfDay.h"
 
 BindableProperty BindableProperty::Null;
 BindableProperty BindableProperty::EmptyString("", BindablePropertyType::String);
@@ -64,6 +65,9 @@ class GlobalBinding : public IBindable
 
 		if (name == "vertical")
 			return  Renderer::isVerticalScreen();
+
+		if (name == "timeScene")
+			return TimeOfDay::current();
 
 		return BindableProperty::Null;
 	}
@@ -264,6 +268,22 @@ std::string   BindingManager::evaluateBindableExpression(const std::string& xp, 
 		return std::to_string(ret.number);
 	
 	return "";
+}
+
+bool BindingManager::hasTimeBindings(GuiComponent* comp)
+{
+	if (comp == nullptr || comp->getExtraType() == ExtraType::BUILTIN)
+		return false;
+
+	for (auto expression : comp->getBindingExpressions())
+		if (expression.second.find("{global:timeScene}") != std::string::npos)
+			return true;
+
+	for (int i = 0; i < comp->getChildCount(); i++)
+		if (hasTimeBindings(comp->getChild(i)))
+			return true;
+
+	return false;
 }
 
 bool BindingManager::hasMusicBindings(GuiComponent* comp)

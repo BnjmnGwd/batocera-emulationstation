@@ -26,6 +26,7 @@
 #include "BasicGameListView.h"
 #include "utils/Randomizer.h"
 #include "BindingManager.h"
+#include "TimeOfDay.h"
 #include "guis/GuiImageViewer.h"
 #include "guis/GuiGameAchievements.h"
 #include "watchers/NetworkStateWatcher.h"
@@ -189,6 +190,20 @@ void ISimpleGameListView::update(const int deltaTime)
 	// Watcher notifications arrive on a worker thread; refresh the theme here.
 	if (mNetworkBindingsDirty.exchange(false))
 		updateThemeExtrasBindings();
+
+	// Time-of-day scene : follows the clock and the settings
+	mTimeCheckTime += deltaTime;
+	if (mTimeCheckTime >= 1000)
+	{
+		mTimeCheckTime = 0;
+
+		std::string scene = TimeOfDay::current();
+		if (scene != mTimeScene)
+		{
+			mTimeScene = scene;
+			updateThemeExtrasBindings();
+		}
+	}
 
 	GuiComponent::update(deltaTime);
 
