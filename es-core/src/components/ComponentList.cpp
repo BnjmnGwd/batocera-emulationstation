@@ -365,7 +365,7 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 
 		if (y - mCameraOffset + rowHeight >= 0)
 		{
-			if (!mReadOnly && mFocused && entry.data.selectable && i == mCursor)
+			if (!mReadOnly && mFocused && entry.data.selectable && entry.data.drawSelector && i == mCursor)
 			{
 				Renderer::setMatrix(trans);
 

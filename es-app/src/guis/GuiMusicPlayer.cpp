@@ -7,6 +7,8 @@
 #include "components/ImageComponent.h"
 #include "components/MultiLineMenuEntry.h"
 #include "components/TextComponent.h"
+#include "math/Misc.h"
+#include "renderers/Renderer.h"
 #include "utils/FileSystemUtil.h"
 #include "HttpReq.h"
 #include "streaming/NowPlaying.h"
@@ -22,84 +24,59 @@
 #define COVER_SIZE (Renderer::getScreenHeight() * (96.0f / 720.0f))
 #define COVER_SPACER (Renderer::getScreenHeight() * (24.0f / 720.0f))
 
-// The first row : cover, title, artist and playlist. A plays or pauses.
-class MusicNowPlayingRow : public ComponentGrid
+// Glass drawing for the music buttons : a round button is a frosted disc with a thin edge lit
+// from above, colors fade from top to bottom
+static unsigned int mixColor(unsigned int a, unsigned int b, float t)
 {
-public:
-	MusicNowPlayingRow(Window* window) : ComponentGrid(window, Vector2i(3, 5))
+	unsigned int ret = 0;
+	for (int shift = 0; shift < 32; shift += 8)
 	{
-		auto theme = ThemeData::getMenuTheme();
+		float ca = (float)((a >> shift) & 0xFF);
+		float cb = (float)((b >> shift) & 0xFF);
+		ret |= ((unsigned int)Math::clamp(ca + (cb - ca) * t, 0.0f, 255.0f)) << shift;
+	}
+	return ret;
+}
 
-		mCover = std::make_shared<ImageComponent>(window);
-		mTitle = std::make_shared<TextComponent>(window, "", theme->Text.font, theme->Text.color);
-		mArtist = std::make_shared<TextComponent>(window, "", theme->TextSmall.font, theme->Text.color);
-		mContext = std::make_shared<TextComponent>(window, "", theme->TextSmall.font, theme->Text.color);
-		mContext->setOpacity(160);
+static unsigned int withAlpha(unsigned int color, float alpha)
+{
+	return (color & 0xFFFFFF00) | (unsigned int)Math::clamp(alpha * (color & 0xFF), 0.0f, 255.0f);
+}
 
-		setEntry(mCover, Vector2i(0, 0), false, false, Vector2i(1, 5));
-		setEntry(mTitle, Vector2i(2, 1), false, true);
-		setEntry(mArtist, Vector2i(2, 2), false, true);
-		setEntry(mContext, Vector2i(2, 3), false, true);
-
-		float height = COVER_SIZE + COVER_SPACER;
-		float textHeight = mTitle->getFont()->getHeight() + 2.0f * mArtist->getFont()->getHeight();
-		float padding = Math::max(0.0f, (height - textHeight) / height / 2.0f);
-
-		setRowHeightPerc(0, padding);
-		setRowHeightPerc(1, mTitle->getFont()->getHeight() / height);
-		setRowHeightPerc(2, mArtist->getFont()->getHeight() / height);
-		setRowHeightPerc(3, mArtist->getFont()->getHeight() / height);
-		setRowHeightPerc(4, padding);
-
-		setColWidthPerc(0, COVER_SIZE / MENU_WIDTH);
-		setColWidthPerc(1, COVER_SPACER / MENU_WIDTH);
-
-		mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
-		setSize(0, height);
+static void drawGlassDisc(float cx, float cy, float radius, unsigned int top, unsigned int bottom)
+{
+	const int segments = 72;
+	std::vector<Renderer::Vertex> v(segments + 2);
+	v[0] = Renderer::Vertex(Vector2f(cx, cy), Vector2f::Zero(), Renderer::convertColor(mixColor(top, bottom, 0.5f)));
+	for (int i = 0; i <= segments; i++)
+	{
+		float a = (float)(ES_PI * 2.0 * i / segments);
+		v[i + 1] = Renderer::Vertex(Vector2f(cx + cosf(a) * radius, cy + sinf(a) * radius), Vector2f::Zero(), Renderer::convertColor(mixColor(top, bottom, (sinf(a) + 1.0f) / 2.0f)));
 	}
 
-	// The cover and the gap keep their size whatever the menu's width : themes can make the menus narrower
-	void onSizeChanged() override
-	{
-		if (mSize.x() > COVER_SIZE + COVER_SPACER)
-		{
-			setColWidthPerc(0, COVER_SIZE / mSize.x(), false);
-			setColWidthPerc(1, COVER_SPACER / mSize.x(), false);
-		}
+	Renderer::bindTexture(0);
+	Renderer::drawTriangleFan(v.data(), v.size());
+}
 
-		ComponentGrid::onSizeChanged();
+// A ring between two radii, colors given for its inner and outer edge
+static void drawGlassRing(float cx, float cy, float r0, float r1, unsigned int top0, unsigned int bottom0, unsigned int top1, unsigned int bottom1)
+{
+	const int segments = 72;
+	std::vector<Renderer::Vertex> v((segments + 1) * 2);
+	for (int i = 0; i <= segments; i++)
+	{
+		float a = (float)(ES_PI * 2.0 * i / segments);
+		float t = (sinf(a) + 1.0f) / 2.0f;
+		v[i * 2] = Renderer::Vertex(Vector2f(cx + cosf(a) * r0, cy + sinf(a) * r0), Vector2f::Zero(), Renderer::convertColor(mixColor(top0, bottom0, t)));
+		v[i * 2 + 1] = Renderer::Vertex(Vector2f(cx + cosf(a) * r1, cy + sinf(a) * r1), Vector2f::Zero(), Renderer::convertColor(mixColor(top1, bottom1, t)));
 	}
 
-	void set(const std::string& title, const std::string& artist, const std::string& context, const std::string& cover)
-	{
-		mTitle->setText(title);
-		mArtist->setText(artist);
-		mContext->setText(context);
+	Renderer::bindTexture(0);
+	Renderer::drawTriangleStrips(v.data(), v.size());
+}
 
-		if (cover != mCoverPath)
-		{
-			mCoverPath = cover;
-			mCover->setImage(cover);
-			mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
-		}
-	}
-
-	void setColor(unsigned int color) override
-	{
-		mTitle->setColor(color);
-		mArtist->setColor(color);
-		mContext->setColor(color);
-	}
-
-private:
-	std::shared_ptr<ImageComponent> mCover;
-	std::shared_ptr<TextComponent> mTitle;
-	std::shared_ptr<TextComponent> mArtist;
-	std::shared_ptr<TextComponent> mContext;
-	std::string mCoverPath;
-};
-
-// Previous, play/pause and next as icons on one row : left and right pick one, the confirm button presses it.
+// Previous, play/pause and next as round glass buttons, play/pause the larger one.
+// The picked button shows the focus : it gets brighter, grows a little and glows.
 // The icons are FontAwesome glyphs, a fallback font ES ships.
 class MusicControlsRow : public GuiComponent
 {
@@ -110,20 +87,30 @@ public:
 		auto theme = ThemeData::getMenuTheme();
 		mColor = theme->Text.color;
 
-		auto font = Font::get((int)(theme->Text.font->getSize() * 1.4f), theme->Text.font->getPath());
+		float textHeight = theme->Text.font->getHeight();
+		mMainSize = Math::round(textHeight * 1.9f);
+		mSideSize = Math::round(mMainSize * 0.74f);
+		mEdge = Math::max(1.0f, Math::round(Renderer::getScreenHeight() / 720.0f * 1.5f));
+
+		auto mainFont = Font::get((int)(mMainSize * 0.34f), theme->Text.font->getPath());
+		auto sideFont = Font::get((int)(mSideSize * 0.36f), theme->Text.font->getPath());
+
 		const char* glyphs[] = { ICON_PREVIOUS, ICON_PLAY, ICON_NEXT };
 		for (int i = 0; i < 3; i++)
 		{
-			mIcons[i] = std::make_shared<TextComponent>(window, glyphs[i], font, mColor, ALIGN_CENTER);
-			addChild(mIcons[i].get());
+			mIcons[i] = std::make_shared<TextComponent>(window, glyphs[i], i == 1 ? mainFont : sideFont, mColor, ALIGN_CENTER);
+			mFocus[i] = 0.0f;
 		}
 
 		mActions[0] = previous;
 		mActions[1] = togglePause;
 		mActions[2] = next;
 
-		setSize(0, font->getHeight() * 1.6f);
+		setSize(getNeededWidth(), Math::round(mMainSize * 1.34f));
 	}
+
+	// the three buttons, the gaps, and room for the glow on both sides
+	float getNeededWidth() const { return mSideSize * 2.0f + mMainSize * (1.0f + GAP * 2.0f + 0.5f); }
 
 	void setPlaying(bool playing)
 	{
@@ -132,25 +119,44 @@ public:
 
 		mPlaying = playing;
 		mIcons[1]->setText(playing ? ICON_PAUSE : ICON_PLAY);
+		layoutIcons();
 	}
 
 	void onSizeChanged() override
 	{
-		float width = mSize.y() * 1.5f;
-		float gap = mSize.y() * 0.4f;
-		float left = (mSize.x() - 3.0f * width - 2.0f * gap) / 2.0f;
+		float gap = mMainSize * GAP;
+		float cy = mSize.y() / 2.0f;
 
-		for (int i = 0; i < 3; i++)
-		{
-			mIcons[i]->setPosition(left + i * (width + gap), mSize.y() * 0.1f);
-			mIcons[i]->setSize(width, mSize.y() * 0.8f);
-		}
+		mCenters[1] = Vector2f(mSize.x() / 2.0f, cy);
+		mCenters[0] = Vector2f(mCenters[1].x() - mMainSize / 2.0f - gap - mSideSize / 2.0f, cy);
+		mCenters[2] = Vector2f(mCenters[1].x() + mMainSize / 2.0f + gap + mSideSize / 2.0f, cy);
+
+		layoutIcons();
 	}
 
 	// The menu sets the text color : the focused row's, or the others'
 	void setColor(unsigned int color) override { mColor = color; }
+
 	void onFocusGained() override { mFocused = true; }
-	void onFocusLost() override { mFocused = false; }
+	void onFocusLost() override
+	{
+		mFocused = false;
+		for (int i = 0; i < 3; i++)
+			mFocus[i] = 0.0f;
+	}
+
+	void update(int deltaTime) override
+	{
+		GuiComponent::update(deltaTime);
+
+		// ease the picked button in and the others out
+		float step = Math::min(1.0f, deltaTime / 90.0f);
+		for (int i = 0; i < 3; i++)
+		{
+			float target = (mFocused && i == mSelected) ? 1.0f : 0.0f;
+			mFocus[i] += (target - mFocus[i]) * step;
+		}
+	}
 
 	bool input(InputConfig* config, Input input) override
 	{
@@ -182,21 +188,40 @@ public:
 	{
 		Transform4x4f trans = parentTrans * getTransform();
 
-		// Glass : the picked button is a see-through pill in the text color over the row's selector,
-		// its icon stays in the text color, the other icons fade a little
-		if (mFocused)
-		{
-			auto icon = mIcons[mSelected];
-			Renderer::setMatrix(trans);
-			Renderer::drawRoundRect(icon->getPosition().x(), icon->getPosition().y(), icon->getSize().x(), icon->getSize().y(), icon->getSize().y() / 2.0f, (mColor & 0xFFFFFF00) | 0x48);
-		}
-
-		unsigned char alpha = mColor & 0xFF;
 		for (int i = 0; i < 3; i++)
 		{
+			float f = mFocus[i];
+			float scale = 1.0f + 0.08f * f;
+			float radius = diameter(i) / 2.0f * scale;
+			float cx = mCenters[i].x();
+			float cy = mCenters[i].y();
+
+			Renderer::setMatrix(trans);
+
+			// soft glow around the picked button
+			if (f > 0.01f)
+				drawGlassRing(cx, cy, radius, radius + mMainSize * 0.08f,
+					withAlpha(mColor, 0.28f * f), withAlpha(mColor, 0.14f * f), withAlpha(mColor, 0.0f), withAlpha(mColor, 0.0f));
+
+			// frosted body
+			drawGlassDisc(cx, cy, radius - mEdge,
+				withAlpha(mColor, 0.12f + 0.22f * f), withAlpha(mColor, 0.04f + 0.12f * f));
+
+			// edge lit from above, with a one pixel fade outside so it doesn't look jagged
+			unsigned int edgeTop = withAlpha(mColor, 0.42f + 0.43f * f);
+			unsigned int edgeBottom = withAlpha(mColor, 0.14f + 0.24f * f);
+			drawGlassRing(cx, cy, radius - mEdge, radius, edgeTop, edgeBottom, edgeTop, edgeBottom);
+			drawGlassRing(cx, cy, radius, radius + 1.0f, edgeTop, edgeBottom, withAlpha(mColor, 0.0f), withAlpha(mColor, 0.0f));
+
+			// icon, scaled with its button
+			Transform4x4f iconTrans = trans;
+			iconTrans.translate(Vector3f(cx, cy, 0.0f));
+			iconTrans.scale(Vector3f(scale, scale, 1.0f));
+			iconTrans.translate(Vector3f(-cx, -cy, 0.0f));
+
 			bool faded = mFocused && i != mSelected;
-			mIcons[i]->setColor(faded ? (mColor & 0xFFFFFF00) | (unsigned char)(alpha * 0.55f) : mColor);
-			mIcons[i]->render(trans);
+			mIcons[i]->setColor(faded ? withAlpha(mColor, 0.7f) : mColor);
+			mIcons[i]->render(iconTrans);
 		}
 	}
 
@@ -209,17 +234,125 @@ public:
 	}
 
 private:
-	static constexpr const char* ICON_PREVIOUS = "\uf048";
-	static constexpr const char* ICON_PLAY = "\uf04b";
-	static constexpr const char* ICON_PAUSE = "\uf04c";
-	static constexpr const char* ICON_NEXT = "\uf051";
+	float diameter(int i) const { return i == 1 ? mMainSize : mSideSize; }
+
+	static constexpr float GAP = 0.55f;
+
+	void layoutIcons()
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			float size = diameter(i);
+			// the play triangle looks centered a little right of its box
+			float nudge = (i == 1 && !mPlaying) ? size * 0.04f : 0.0f;
+			mIcons[i]->setPosition(mCenters[i].x() - size / 2.0f + nudge, mCenters[i].y() - size / 2.0f);
+			mIcons[i]->setSize(size, size);
+		}
+	}
+
+	static constexpr const char* ICON_PREVIOUS = "";
+	static constexpr const char* ICON_PLAY = "";
+	static constexpr const char* ICON_PAUSE = "";
+	static constexpr const char* ICON_NEXT = "";
 
 	std::shared_ptr<TextComponent> mIcons[3];
 	std::function<void()> mActions[3];
+	Vector2f mCenters[3];
+	float mFocus[3];
+	float mMainSize;
+	float mSideSize;
+	float mEdge;
 	int mSelected;
 	bool mFocused;
 	bool mPlaying;
 	unsigned int mColor;
+};
+
+// The first row, a small player : cover, title, artist and playlist, and the music buttons on the right.
+// Left and right pick a button, A presses it. The buttons show the focus, so the menu's selector
+// is not drawn behind this row.
+class MusicNowPlayingRow : public ComponentGrid
+{
+public:
+	MusicNowPlayingRow(Window* window, const std::shared_ptr<MusicControlsRow>& controls) : ComponentGrid(window, Vector2i(4, 5)), mControls(controls)
+	{
+		auto theme = ThemeData::getMenuTheme();
+
+		mCover = std::make_shared<ImageComponent>(window);
+		mTitle = std::make_shared<TextComponent>(window, "", theme->Text.font, theme->Text.color);
+		mArtist = std::make_shared<TextComponent>(window, "", theme->TextSmall.font, theme->Text.color);
+		mContext = std::make_shared<TextComponent>(window, "", theme->TextSmall.font, theme->Text.color);
+		mContext->setOpacity(160);
+
+		setEntry(mCover, Vector2i(0, 0), false, false, Vector2i(1, 5));
+		setEntry(mTitle, Vector2i(2, 1), false, true);
+		setEntry(mArtist, Vector2i(2, 2), false, true);
+		setEntry(mContext, Vector2i(2, 3), false, true);
+		setEntry(mControls, Vector2i(3, 0), false, true, Vector2i(1, 5));
+
+		float height = COVER_SIZE + COVER_SPACER;
+		float textHeight = mTitle->getFont()->getHeight() + 2.0f * mArtist->getFont()->getHeight();
+		float padding = Math::max(0.0f, (height - textHeight) / height / 2.0f);
+
+		setRowHeightPerc(0, padding);
+		setRowHeightPerc(1, mTitle->getFont()->getHeight() / height);
+		setRowHeightPerc(2, mArtist->getFont()->getHeight() / height);
+		setRowHeightPerc(3, mArtist->getFont()->getHeight() / height);
+		setRowHeightPerc(4, padding);
+
+		setColWidthPerc(0, COVER_SIZE / MENU_WIDTH);
+		setColWidthPerc(1, COVER_SPACER / MENU_WIDTH);
+		setColWidthPerc(3, mControls->getNeededWidth() / MENU_WIDTH);
+
+		mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
+		setSize(0, height);
+	}
+
+	// The cover, the gap and the buttons keep their size whatever the menu's width : themes can make the menus narrower
+	void onSizeChanged() override
+	{
+		if (mSize.x() > COVER_SIZE + COVER_SPACER + mControls->getNeededWidth())
+		{
+			setColWidthPerc(0, COVER_SIZE / mSize.x(), false);
+			setColWidthPerc(1, COVER_SPACER / mSize.x(), false);
+			setColWidthPerc(3, mControls->getNeededWidth() / mSize.x(), false);
+		}
+
+		ComponentGrid::onSizeChanged();
+	}
+
+	void set(const std::string& title, const std::string& artist, const std::string& context, const std::string& cover)
+	{
+		mTitle->setText(title);
+		mArtist->setText(artist);
+		mContext->setText(context);
+
+		if (cover != mCoverPath)
+		{
+			mCoverPath = cover;
+			mCover->setImage(cover);
+			mCover->setMaxSize(COVER_SIZE, COVER_SIZE);
+		}
+	}
+
+	void setColor(unsigned int color) override
+	{
+		mTitle->setColor(color);
+		mArtist->setColor(color);
+		mContext->setColor(color);
+		mControls->setColor(color);
+	}
+
+	void onFocusGained() override { mControls->onFocusGained(); }
+	void onFocusLost() override { mControls->onFocusLost(); }
+
+private:
+	std::shared_ptr<MusicControlsRow> mControls;
+	std::shared_ptr<ImageComponent> mCover;
+	std::shared_ptr<TextComponent> mTitle;
+	std::shared_ptr<TextComponent> mArtist;
+	std::shared_ptr<TextComponent> mContext;
+	std::string mCoverPath;
 };
 
 void GuiMusicPlayer::show(Window* window, MusicService* service)
@@ -260,20 +393,15 @@ GuiMusicPlayer::GuiMusicPlayer(Window* window, MusicService* service, const Cont
 	: GuiSettings(window, service != nullptr ? Utils::String::toUpper(service->getName()) : _("MUSIC")),
 	mService(service), mCheckTime(0)
 {
-	addGroup(_("NOW PLAYING"));
+	mControls = std::make_shared<MusicControlsRow>(mWindow, [this] { previous(); }, [this] { togglePause(); }, [this] { next(); });
+	mNowPlaying = std::make_shared<MusicNowPlayingRow>(mWindow, mControls);
 
-	mNowPlaying = std::make_shared<MusicNowPlayingRow>(mWindow);
 	ComponentListRow row;
 	row.addElement(mNowPlaying, true);
-	row.makeAcceptInputHandler([this] { togglePause(); });
+	row.drawSelector = false;
+	auto controls = mControls;
+	row.input_handler = [controls](InputConfig* config, Input input) { return controls->input(config, input); };
 	addRow(row);
-
-	mControls = std::make_shared<MusicControlsRow>(mWindow, [this] { previous(); }, [this] { togglePause(); }, [this] { next(); });
-	ComponentListRow controls;
-	controls.addElement(mControls, true);
-	auto controlsRow = mControls;
-	controls.input_handler = [controlsRow](InputConfig* config, Input input) { return controlsRow->input(config, input); };
-	addRow(controls);
 
 	if (mService != nullptr)
 	{
@@ -592,7 +720,7 @@ void GuiMusicPlayer::updateNowPlaying(bool force)
 		mNowPlaying->set(_("NOTHING IS PLAYING"), hint, "", cover);
 	}
 	else
-		mNowPlaying->set((paused ? _("PAUSED") + " : " : "") + title, artist, context, cover);
+		mNowPlaying->set(title, artist, context, cover);
 }
 
 void GuiMusicPlayer::update(int deltaTime)
