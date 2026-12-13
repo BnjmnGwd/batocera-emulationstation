@@ -75,6 +75,9 @@ private:
 	Vector2f mPreviousSize;
 
 	bool mCustomShaderIsPostProcess;
+	int  mBlurRect[4];			// where the post process picture was taken (screen pixels)
+	int  mBlurPendingRect[4];	// rect seen on the previous frame, the picture is only taken once it stops moving
+	int  mBlurAge;				// ms since the picture was taken (fade in)
 	bool mCustomShaderIsCacheable;
 	Renderer::ShaderInfo mCustomShader;
 

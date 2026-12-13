@@ -8,9 +8,10 @@
 NinePatchComponent::NinePatchComponent(Window* window, const std::string& path, unsigned int edgeColor, unsigned int centerColor) : GuiComponent(window),
 	mCornerSize(16, 16),
 	mEdgeColor(edgeColor), mCenterColor(centerColor),
-	mVertices(NULL), mCustomShaderIsPostProcess(false), mCustomShaderIsCacheable(true), mPostProcessTextureId(-1)
+	mVertices(NULL), mCustomShaderIsPostProcess(false), mBlurAge(0), mCustomShaderIsCacheable(true), mPostProcessTextureId(-1)
 {
 	mTextureLoaded = false;
+	for (int i = 0; i < 4; i++) { mBlurRect[i] = 0; mBlurPendingRect[i] = -1; }
 	mTimer = 0;
 	mAnimateTiming = 0;
 	mAnimateColor = 0xFFFFFFFF;
@@ -42,6 +43,9 @@ void NinePatchComponent::onOpacityChanged()
 void NinePatchComponent::update(int deltaTime)
 {
 	GuiComponent::update(deltaTime);
+
+	if (mBlurAge < 100000)
+		mBlurAge += deltaTime;
 
 	if (mAnimateTiming > 0)
 	{
@@ -189,7 +193,33 @@ void NinePatchComponent::render(const Transform4x4f& parentTrans)
 
 		if (Renderer::getScreenRotate() == 0)
 		{
-			if (mPostProcessTextureId == (unsigned int)-1)
+			const int rectNow[4] = { x, y, w, h };
+
+			// the panel can slide in : the blurred picture is only valid for the place where it was taken, so it is
+			// taken once the panel stands still, instead of on every frame of the slide
+			bool moving = false;
+			for (int i = 0; i < 4; i++)
+				if (rectNow[i] != mBlurPendingRect[i])
+					moving = true;
+
+			for (int i = 0; i < 4; i++)
+				mBlurPendingRect[i] = rectNow[i];
+
+			if (mPostProcessTextureId != (unsigned int)-1)
+			{
+				bool moved = false;
+				for (int i = 0; i < 4; i++)
+					if (rectNow[i] != mBlurRect[i])
+						moved = true;
+
+				if (moved)
+				{
+					Renderer::destroyTexture(mPostProcessTextureId);
+					mPostProcessTextureId = (unsigned int)-1;
+				}
+			}
+
+			if (mPostProcessTextureId == (unsigned int)-1 && !moving)
 			{
 				// themes describe blur for a 1080p screen : keep the same look on bigger screens
 				auto parameters = mCustomShader.parameters;
@@ -198,14 +228,22 @@ void NinePatchComponent::render(const Transform4x4f& parentTrans)
 					blurIt->second = std::to_string(Utils::String::toFloat(blurIt->second) * Renderer::getScreenHeight() / 1080.0f);
 
 				Renderer::postProcessShader(mCustomShader.path, x, y, w, h, parameters, &mPostProcessTextureId);
+
+				for (int i = 0; i < 4; i++)
+					mBlurRect[i] = rectNow[i];
+
+				mBlurAge = 0;
 			}
-			
+
 			if (mPostProcessTextureId != (unsigned int) -1)
 			{
 				float xM = 0.0f;
 				float yM = 0.0f;
 
-				unsigned int color = Renderer::convertColor(0xFFFFFF00 | getOpacity());
+				const int fade = Math::min(255, mBlurAge * 255 / 150);
+				unsigned int color = Renderer::convertColor(0xFFFFFF00 | (unsigned char)(getOpacity() * fade / 255));
+
+				x = mBlurRect[0]; y = mBlurRect[1]; w = mBlurRect[2]; h = mBlurRect[3];
 
 				Renderer::Vertex vertices[4];
 				vertices[0] = { { (float)x    , (float)y       }, { xM,        1.0f - yM }, color };
