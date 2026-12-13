@@ -1020,13 +1020,6 @@ void GuiAlbumArt::render(const Transform4x4f& parentTrans)
 	float x = mCoverBox.x(), y = mCoverBox.y(), w = mCoverBox.z(), h = mCoverBox.w();
 	float radius = w * 0.035f;
 
-	// soft shadow under the cover
-	for (int i = 1; i <= 6; i++)
-	{
-		float grow = Renderer::getScreenHeight() * 0.006f * i;
-		Renderer::drawRoundRect(x - grow, y - grow + grow * 0.6f, w + grow * 2.0f, h + grow * 2.0f, radius + grow, 0x00000010);
-	}
-
 	if (mCover->hasImage())
 	{
 		mCover->setMaxSize(w, h);

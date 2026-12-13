@@ -219,6 +219,9 @@ public:
 	// false when this window draws the clock itself, so the window's corner clock doesn't show over it
 	virtual bool	showsWindowClock() { return true; }
 
+	// false keeps the screensaver and sleep away while this window is on top ( e.g. a now playing screen )
+	virtual bool	allowsScreenSaver() { return true; }
+
 	virtual void	updateBindings(IBindable* bindable);
 	std::vector<GuiComponent*> enumerateExtraChildrens();
 
