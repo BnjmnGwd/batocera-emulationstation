@@ -22,6 +22,7 @@
 #include "ThemeData.h"
 #include "views/ViewController.h"
 #include "ImageIO.h"
+#include "BindingManager.h"
 #include "SystemData.h"
 
 #define MENU_WIDTH (float)Math::min((int)Renderer::getScreenHeight(), (int)(Renderer::getScreenWidth() * 0.90f))
@@ -809,6 +810,8 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 			mBackground->setPosition(0, 0);
 			mBackground->setResize(sw, sh);
 			mBackground->applyTheme(theme, "system", "albumartBackground", ThemeFlags::ALL);
+			// e.g. a path that follows the time of day
+			BindingManager::updateBindings(mBackground.get(), system);
 			mHasBackground = !mBackground->getImagePath().empty();
 		}
 	}
