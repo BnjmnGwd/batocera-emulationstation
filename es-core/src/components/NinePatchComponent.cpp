@@ -52,12 +52,6 @@ void NinePatchComponent::update(int deltaTime)
 
 void NinePatchComponent::updateColors()
 {
-	if (mPostProcessTextureId != -1)
-	{
-		Renderer::destroyTexture(mPostProcessTextureId);
-		mPostProcessTextureId = -1;
-	}
-
 	if (mVertices == nullptr)
 		return;
 
@@ -85,6 +79,13 @@ void NinePatchComponent::updateColors()
 
 void NinePatchComponent::buildVertices()
 {
+	// the blurred picture depends on the size only : opacity changes (fade in/out) must not redo the blur
+	if (mPostProcessTextureId != -1)
+	{
+		Renderer::destroyTexture(mPostProcessTextureId);
+		mPostProcessTextureId = -1;
+	}
+
 	if (mTexture == nullptr || !mTexture->isLoaded())
 		return;
 
