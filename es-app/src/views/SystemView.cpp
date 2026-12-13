@@ -624,6 +624,16 @@ static void playRowStoryboard(GuiComponent* comp, bool focus)
 		playRowStoryboard(comp->getChild(i), focus);
 }
 
+// Forget the focus storyboards, keeping the properties they ended on
+static void clearRowStoryboard(GuiComponent* comp)
+{
+	if (comp->isStoryBoardSelected("focus") || comp->isStoryBoardSelected("unfocus"))
+		comp->deselectStoryboard(false);
+
+	for (int i = 0; i < comp->getChildCount(); i++)
+		clearRowStoryboard(comp->getChild(i));
+}
+
 // id : the row item to focus, empty to give the focus back to the carousel
 void SystemView::setRowFocus(const std::string& id)
 {
@@ -1801,6 +1811,14 @@ void SystemView::activateExtras(int cursor, bool activate)
 		if (show && activate)
 		{
 			ensureTexture(extra, TextureLoadMode::STANDARD);
+
+			// A row item that lost the focus keeps its finished "unfocus" storyboard, and onShow() restarts the
+			// selected storyboard : drop it first, or the item would play its focus change again each time its
+			// system comes back into view
+			std::string rowId = getRowItemId(extra->getTag());
+			if (!rowId.empty() && (rowId != mRowFocus || cursor != mCarousel.getCursorIndex()))
+				clearRowStoryboard(extra);
+
 			extra->onShow();
 		}
 		else
