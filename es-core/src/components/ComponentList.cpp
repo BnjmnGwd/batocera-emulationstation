@@ -8,7 +8,14 @@
 #include "components/OptionListComponent.h"
 #include "InputManager.h"
 
-#define TOTAL_HORIZONTAL_PADDING_PX 20
+#define BASE_HORIZONTAL_PADDING_PX 20
+
+// horizontal room taken by a selectable row (both sides); themes can add some with rowInset
+static float totalHorizontalPadding()
+{
+	return BASE_HORIZONTAL_PADDING_PX + ThemeData::getMenuTheme()->Layout.rowInset * Renderer::getScreenHeight() * 2.0f;
+}
+#define TOTAL_HORIZONTAL_PADDING_PX totalHorizontalPadding()
 
 ComponentList::ComponentList(Window* window) : IList<ComponentListRow, std::string>(window, LIST_SCROLL_STYLE_SLOW, LIST_NEVER_LOOP), mScrollbar(window), mSelectorPatch(window)
 {

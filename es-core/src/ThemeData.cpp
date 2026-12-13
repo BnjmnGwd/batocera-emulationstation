@@ -626,6 +626,7 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "selectorImage", PATH },				// rounded 9-patch drawn behind the selected row
 		{ "selectorCornerSize", NORMALIZED_PAIR },
 		{ "selectorInset", FLOAT },				// horizontal/vertical inset of the selector, fraction of screen height
+		{ "rowInset", FLOAT },					// horizontal space between the selector edge and the row content, fraction of screen height
 		{ "rowPadding", FLOAT },				// extra height around every selectable row, fraction of screen height
 		{ "uppercase", BOOLEAN },				// false keeps labels in their own case
 		{ "color", COLOR } } },
@@ -2595,6 +2596,8 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Layout.selectorCorner = elem->get<Vector2f>("selectorCornerSize");
 		if (elem->has("selectorInset"))
 			Layout.selectorInset = elem->get<float>("selectorInset");
+		if (elem->has("rowInset"))
+			Layout.rowInset = elem->get<float>("rowInset");
 		if (elem->has("rowPadding"))
 			Layout.rowPadding = elem->get<float>("rowPadding");
 		if (elem->has("uppercase"))
