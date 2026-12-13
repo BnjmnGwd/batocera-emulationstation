@@ -1482,6 +1482,11 @@ std::string InputManager::configureEmulators() {
       command << " -p" << player+1 << "guid "       << playerInputConfig->getDeviceGUIDString();
 #if WIN32
 	  command << " -p" << player+1 << "path \""     << playerInputConfig->getDevicePath() << "\"";
+#else
+      // Batocera's launcher finds each pad by its event device (/dev/input/eventN) : without it,
+      // it fails to start anything that sets up controller hotkeys (evmapy), Kodi included
+      if (Utils::String::startsWith(playerInputConfig->getDevicePath(), "/dev/"))
+        command << " -p" << player+1 << "devicepath " << playerInputConfig->getDevicePath();
 #endif
       command << " -p" << player+1 << "name \""     << playerInputConfig->getDeviceName() << "\"";
       command << " -p" << player+1 << "nbbuttons "  << playerInputConfig->getDeviceNbButtons();

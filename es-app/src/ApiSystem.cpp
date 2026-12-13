@@ -600,6 +600,11 @@ bool ApiSystem::launchKodi(Window *window)
 	std::string commandline = InputManager::getInstance()->configureEmulators();
 	std::string command = "batocera-kodi " + commandline;
 
+	// Keep the launcher's output, like a game's : Kodi failing to start is otherwise silent
+	std::string kodiLog = Utils::FileSystem::combine(Paths::getLogPath(), "es_launch_kodi.log");
+	Utils::FileSystem::writeAllText(kodiLog, "Running " + command + "\n");
+	command = command + " >> \"" + kodiLog + "\" 2>&1";
+
 	ApiSystem::launchExternalWindow_before(window);
 
 	int exitCode = system(command.c_str());

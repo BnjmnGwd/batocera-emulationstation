@@ -1710,9 +1710,16 @@ void GuiMenu::openSystemSettings()
 	{
 		s->addEntry(_("KODI SETTINGS"), true, [this]
 		{
+			Window* window = mWindow;
 			GuiSettings* kodiGui = new GuiSettings(mWindow, _("KODI SETTINGS").c_str());
-			kodiGui->addSwitch(_("ENABLE KODI"), "kodi.enabled", false);
+			kodiGui->addSwitch(_("ENABLE KODI"), "kodi.enabled", false, [kodiGui] { kodiGui->setVariable("reloadGames", true); });
 			kodiGui->addSwitch(_("LAUNCH KODI AT BOOT"), "kodi.atstartup", false);
+			kodiGui->addSwitch(_("SHOW KODI IN SYSTEM LIST"), "KodiInCarousel", true, [kodiGui] { kodiGui->setVariable("reloadGames", true); });
+			kodiGui->onFinalize([kodiGui, window]
+			{
+				if (kodiGui->getVariable("reloadGames"))
+					ViewController::reloadAllGames(window, false);
+			});
 			mWindow->pushGui(kodiGui);
 		});
 	}

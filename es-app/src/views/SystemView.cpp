@@ -911,7 +911,8 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
 {
 	std::vector<HelpPrompt> prompts = mCarousel.getHelpPrompts();
 
-	prompts.push_back(HelpPrompt(BUTTON_OK, _("SELECT"), [&] {ViewController::get()->goToGameList(getSelected()); }));
+	auto selected = getSelected();
+	prompts.push_back(HelpPrompt(BUTTON_OK, selected != nullptr && selected->isKodiLauncher() ? _("OPEN KODI") : _("SELECT"), [&] {ViewController::get()->goToGameList(getSelected()); }));
 
 	bool netPlay = SystemData::isNetplayActivated() && SystemConf::getInstance()->getBool("global.netplay");
 

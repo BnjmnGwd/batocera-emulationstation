@@ -2,6 +2,7 @@
 #include "romm/RommCatalog.h"
 
 #include "SystemConf.h"
+#include "ApiSystem.h"
 #include "utils/FileSystemUtil.h"
 #include "utils/ThreadPool.h"
 #include "CollectionSystemManager.h"
@@ -93,7 +94,7 @@ SystemData::SystemData(const SystemMetadata& meta, SystemEnvironmentData* envDat
 	loadFeatures();
 
 	// if it's an actual system, initialize it, if not, just create the data structure
-	if (!mIsCollectionSystem && mIsGameSystem)
+	if (!mIsCollectionSystem && mIsGameSystem && !isKodiLauncher())
 	{
 		mRootFolder = new FolderData(mEnvData->mStartPath, this);
 		mRootFolder->getMetadata().set(MetaDataId::Name, mMetadata.fullName);
@@ -306,7 +307,7 @@ void SystemData::setIsGameSystemStatus()
 	// we exclude non-game systems from specific operations
 	// if/when there are more in the future, maybe this can be a more complex method, with a proper list
 	// but for now a simple string comparison is more performant
-	mIsGameSystem = (mMetadata.name != "retropie" && mMetadata.name != "retrobat");
+	mIsGameSystem = (mMetadata.name != "retropie" && mMetadata.name != "retrobat" && !isKodiLauncher());
 }
 
 int SystemData::getIndexDirectoryDepth()
@@ -1037,6 +1038,10 @@ bool SystemData::loadConfig(Window* window)
 
 	if (SystemData::sSystemVector.size() > 0)
 	{
+		SystemData* kodi = createKodiLauncher();
+		if (kodi != nullptr)
+			sSystemVector.push_back(kodi);
+
 		createGroupedSystems();
 
 		// Load features before creating collections
@@ -1305,6 +1310,37 @@ SystemData* SystemData::loadSystem(pugi::xml_node system, bool fullMode)
 	return newSys;
 }
 
+// Kodi entry for the system carousel: picking it opens Kodi. It has no games and no game list.
+// Shown when Kodi is enabled and installed, unless the "KodiInCarousel" setting is off.
+SystemData* SystemData::createKodiLauncher()
+{
+#ifdef _ENABLE_KODI_
+	if (!Settings::getInstance()->getBool("KodiInCarousel"))
+		return nullptr;
+
+	if (!SystemConf::getInstance()->getBool("kodi.enabled", true) || !ApiSystem::getInstance()->isScriptingSupported(ApiSystem::KODI))
+		return nullptr;
+
+	if (getSystem("kodi") != nullptr) // es_systems already has one
+		return nullptr;
+
+	SystemMetadata md;
+	md.name = "kodi";
+	md.fullName = "Kodi";
+	md.themeFolder = "kodi";
+	md.manufacturer = "Kodi";
+	md.hardwareType = "media";
+
+	SystemEnvironmentData* envData = new SystemEnvironmentData;
+	envData->mIsKodiLauncher = true;
+	envData->mPlatformIds.insert(PlatformIds::PLATFORM_IGNORE);
+
+	return new SystemData(md, envData, nullptr);
+#else
+	return nullptr;
+#endif
+}
+
 bool SystemData::hasDirtySystems()
 {
 	bool saveOnExit = !Settings::IgnoreGamelist() && Settings::SaveGamelistsOnExit();
@@ -1362,6 +1398,9 @@ std::string SystemData::getConfigPath()
 
 bool SystemData::isVisible()
 {
+	if (isKodiLauncher())
+		return !mHidden;
+
 	if (mIsCollectionSystem)
 	{
 		if (mMetadata.name != "favorites" && !UIModeController::getInstance()->isUIModeFull() && getGameCountInfo()->totalGames == 0)
@@ -1389,7 +1428,7 @@ SystemData* SystemData::getNext() const
 		if (it == sSystemVector.cend())
 			it = sSystemVector.cbegin();
 	} 
-	while (!(*it)->isVisible());
+	while (!(*it)->isVisible() || (*it)->isKodiLauncher());
 	
 	// as we are starting in a valid gamelistview, this will always succeed, even if we have to come full circle.
 
@@ -1406,7 +1445,7 @@ SystemData* SystemData::getPrev() const
 		if (it == sSystemVector.crend())
 			it = sSystemVector.crbegin();
 	} 
-	while (!(*it)->isVisible());
+	while (!(*it)->isVisible() || (*it)->isKodiLauncher());
 	// as we are starting in a valid gamelistview, this will always succeed, even if we have to come full circle.
 
 	return *it;

@@ -50,7 +50,7 @@ struct SystemMetadata
 
 struct SystemEnvironmentData
 {
-	SystemEnvironmentData() { mAutoUngroup = false; }
+	SystemEnvironmentData() { mAutoUngroup = false; mIsKodiLauncher = false; }
 
 	std::string mStartPath;
 	std::set<std::string> mSearchExtensions;
@@ -58,6 +58,7 @@ struct SystemEnvironmentData
 	std::set<PlatformIds::PlatformId> mPlatformIds;
 	std::string mGroup;
 	bool mAutoUngroup;
+	bool mIsKodiLauncher; // Carousel entry that opens Kodi instead of a game list
 
 	inline bool isValidExtension(const std::string& extension)
 	{
@@ -130,7 +131,9 @@ public:
 	inline bool isCollection() { return mIsCollectionSystem; };
 	inline bool isGameSystem() { return mIsGameSystem; };
 
-	inline bool isGroupSystem() { return mIsGroupSystem; };	
+	inline bool isGroupSystem() { return mIsGroupSystem; };
+	inline bool isKodiLauncher() const { return mEnvData != nullptr && mEnvData->mIsKodiLauncher; };
+	static SystemData* createKodiLauncher();	
 	bool isGroupChildSystem();
 
 	bool isVisible();
