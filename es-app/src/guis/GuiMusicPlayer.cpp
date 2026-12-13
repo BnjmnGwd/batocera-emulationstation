@@ -19,6 +19,9 @@
 #include "Window.h"
 #include "utils/StringUtil.h"
 #include "ThemeData.h"
+#include "views/ViewController.h"
+#include "ImageIO.h"
+#include "SystemData.h"
 
 #define MENU_WIDTH (float)Math::min((int)Renderer::getScreenHeight(), (int)(Renderer::getScreenWidth() * 0.90f))
 #define COVER_SIZE (Renderer::getScreenHeight() * (96.0f / 720.0f))
@@ -81,14 +84,15 @@ static void drawGlassRing(float cx, float cy, float r0, float r1, unsigned int t
 class MusicControlsRow : public GuiComponent
 {
 public:
-	MusicControlsRow(Window* window, const std::function<void()>& previous, const std::function<void()>& togglePause, const std::function<void()>& next)
+	// mainSize : the play button's diameter, 0 to size the buttons from the menu text
+	MusicControlsRow(Window* window, const std::function<void()>& previous, const std::function<void()>& togglePause, const std::function<void()>& next, float mainSize = 0)
 		: GuiComponent(window), mSelected(1), mFocused(false), mPlaying(false)
 	{
 		auto theme = ThemeData::getMenuTheme();
 		mColor = theme->Text.color;
 
 		float textHeight = theme->Text.font->getHeight();
-		mMainSize = Math::round(textHeight * 1.9f);
+		mMainSize = Math::round(mainSize > 0 ? mainSize : textHeight * 1.9f);
 		mSideSize = Math::round(mMainSize * 0.74f);
 		mEdge = Math::max(1.0f, Math::round(Renderer::getScreenHeight() / 720.0f * 1.5f));
 
@@ -764,5 +768,268 @@ std::vector<HelpPrompt> GuiMusicPlayer::getHelpPrompts()
 	auto prompts = GuiSettings::getHelpPrompts();
 	prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE")));
 	prompts.push_back(HelpPrompt("lr", _("PREVIOUS") + std::string("/") + _("NEXT")));
+	return prompts;
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+// GuiAlbumArt
+
+#define ART_TOP 0.10f			// the cover's top, a share of the screen height
+#define ART_SIZE 0.50f			// the cover's side, a share of the screen height
+#define ICON_NOTE ""
+
+void GuiAlbumArt::show(Window* window)
+{
+	window->pushGui(new GuiAlbumArt(window));
+}
+
+GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), mHasBackground(false)
+{
+	float sw = Renderer::getScreenWidth();
+	float sh = Renderer::getScreenHeight();
+	setSize(sw, sh);
+
+	auto menuTheme = ThemeData::getMenuTheme();
+	std::string fontPath = menuTheme->Text.font->getPath();
+
+	// The theme's own backdrop : a blurred, tinted copy of its home screen background.
+	// <image name="albumartBackground"> in the system view, not an extra so the system view doesn't draw it
+	mBackground = std::make_shared<ImageComponent>(window, true);
+	auto system = ViewController::get()->getState().getSystem();
+	if (system == nullptr && SystemData::sSystemVector.size() > 0)
+		system = SystemData::sSystemVector[0];
+
+	if (system != nullptr && system->getTheme() != nullptr)
+	{
+		auto theme = system->getTheme();
+		if (theme->getElement("system", "albumartBackground", "image") != nullptr)
+		{
+			mBackground->setOrigin(0, 0);
+			mBackground->setPosition(0, 0);
+			mBackground->setResize(sw, sh);
+			mBackground->applyTheme(theme, "system", "albumartBackground", ThemeFlags::ALL);
+			mHasBackground = !mBackground->getImagePath().empty();
+		}
+	}
+
+	float coverSize = Math::round(sh * ART_SIZE);
+	mCoverBox = Vector4f(Math::round((sw - coverSize) / 2.0f), Math::round(sh * ART_TOP), coverSize, coverSize);
+
+	mCover = std::make_shared<ImageComponent>(window, true);
+	mCover->setOrigin(0.5f, 0.5f);
+	mCover->setPosition(mCoverBox.x() + coverSize / 2.0f, mCoverBox.y() + coverSize / 2.0f);
+	mCover->setRoundCorners(0.035f);
+
+	mNote = std::make_shared<TextComponent>(window, ICON_NOTE, Font::get((int)(coverSize * 0.28f), fontPath), 0xFFFFFFA0, ALIGN_CENTER);
+	mNote->setVerticalAlignment(ALIGN_CENTER);
+	mNote->setPosition(mCoverBox.x(), mCoverBox.y());
+	mNote->setSize(coverSize, coverSize);
+
+	float textWidth = Math::min(sw * 0.8f, coverSize * 1.6f);
+	float y = mCoverBox.y() + coverSize + sh * 0.035f;
+
+	auto titleFont = Font::get((int)(sh * 0.040f), fontPath);
+	auto artistFont = Font::get((int)(sh * 0.027f), fontPath);
+	auto timeFont = Font::get((int)(sh * 0.019f), fontPath);
+
+	mTitle = std::make_shared<TextComponent>(window, "", titleFont, 0xFFFFFFFF, ALIGN_CENTER);
+	mTitle->setPosition((sw - textWidth) / 2.0f, y);
+	mTitle->setSize(textWidth, titleFont->getHeight());
+	mTitle->setAutoScroll(true);
+	y += titleFont->getHeight();
+
+	mArtist = std::make_shared<TextComponent>(window, "", artistFont, 0xFFFFFFB8, ALIGN_CENTER);
+	mArtist->setPosition((sw - textWidth) / 2.0f, y);
+	mArtist->setSize(textWidth, artistFont->getHeight());
+	mArtist->setAutoScroll(true);
+	y += artistFont->getHeight() + sh * 0.02f;
+
+	// progress : a thin track as wide as the cover, the times under its ends
+	mProgressBox = Vector4f(mCoverBox.x(), Math::round(y), coverSize, Math::max(2.0f, Math::round(sh * 0.004f)));
+	y += mProgressBox.w() + sh * 0.008f;
+
+	mPosition = std::make_shared<TextComponent>(window, "", timeFont, 0xFFFFFF90, ALIGN_LEFT);
+	mPosition->setPosition(mCoverBox.x(), y);
+	mPosition->setSize(coverSize / 2.0f, timeFont->getHeight());
+
+	mDuration = std::make_shared<TextComponent>(window, "", timeFont, 0xFFFFFF90, ALIGN_RIGHT);
+	mDuration->setPosition(mCoverBox.x() + coverSize / 2.0f, y);
+	mDuration->setSize(coverSize / 2.0f, timeFont->getHeight());
+	y += timeFont->getHeight() * 0.8f;
+
+	mControls = std::make_shared<MusicControlsRow>(window, [] { NowPlaying::previous(); }, [] { NowPlaying::togglePause(); }, [] { NowPlaying::next(); }, sh * 0.085f);
+	mControls->setColor(0xFFFFFFFF);
+	mControls->setPosition(Math::round((sw - mControls->getSize().x()) / 2.0f), Math::round(y));
+	mControls->onFocusGained();
+
+	updateInfo(true);
+}
+
+static std::string formatTime(int seconds)
+{
+	if (seconds < 0)
+		seconds = 0;
+
+	char buf[32];
+	snprintf(buf, sizeof(buf), "%d:%02d", seconds / 60, seconds % 60);
+	return buf;
+}
+
+void GuiAlbumArt::updateInfo(bool force)
+{
+	NowPlaying music = NowPlaying::get();
+
+	std::string signature = music.signature();
+	if (!force && signature == mSignature)
+		return;
+
+	mSignature = signature;
+	mMusic = music;
+
+	mControls->setPlaying(music.playing);
+
+	if (music.active)
+	{
+		mTitle->setText(music.title);
+		mArtist->setText(music.album.empty() || music.album == music.title ? music.artist : music.artist.empty() ? music.album : music.artist + "  ·  " + music.album);
+	}
+	else
+	{
+		mTitle->setText(_("NOTHING IS PLAYING"));
+		mArtist->setText("");
+	}
+
+	bool timed = music.active && !music.live && music.duration > 0;
+	mPosition->setText(timed ? formatTime(music.position) : "");
+	mDuration->setText(timed ? formatTime(music.duration) : "");
+
+	if (music.cover != mCoverPath)
+	{
+		mCoverPath = music.cover;
+		if (mCoverPath.empty() || !Utils::FileSystem::exists(mCoverPath))
+			mCover->setImage("");
+		else
+		{
+			mCover->setImage(mCoverPath, false, MaxSizeInfo(mCoverBox.z(), mCoverBox.w()));
+			mCover->setMaxSize(mCoverBox.z(), mCoverBox.w());
+		}
+	}
+}
+
+void GuiAlbumArt::update(int deltaTime)
+{
+	GuiComponent::update(deltaTime);
+
+	mControls->update(deltaTime);
+	mTitle->update(deltaTime);
+	mArtist->update(deltaTime);
+
+	mCheckTime += deltaTime;
+	if (mCheckTime >= 250)
+	{
+		mCheckTime = 0;
+		updateInfo();
+	}
+}
+
+bool GuiAlbumArt::input(InputConfig* config, Input input)
+{
+	if (input.value != 0 && (config->isMappedTo(BUTTON_BACK, input) || config->isMappedTo("start", input)))
+	{
+		delete this;
+		return true;
+	}
+
+	// Either top or left face button : their names follow the SNES layout, not the pad's labels
+	if (input.value != 0 && (config->isMappedTo("y", input) || config->isMappedTo("x", input)))
+	{
+		NowPlaying::togglePause();
+		return true;
+	}
+
+	if (input.value != 0 && config->isMappedTo("pageup", input))
+	{
+		NowPlaying::previous();
+		return true;
+	}
+
+	if (input.value != 0 && config->isMappedTo("pagedown", input))
+	{
+		NowPlaying::next();
+		return true;
+	}
+
+	if (mControls->input(config, input))
+		return true;
+
+	// nothing below this screen takes the input
+	return true;
+}
+
+void GuiAlbumArt::render(const Transform4x4f& parentTrans)
+{
+	Transform4x4f trans = parentTrans * getTransform();
+	Renderer::setMatrix(trans);
+
+	if (mHasBackground)
+		mBackground->render(trans);
+	else
+	{
+		// no backdrop in the theme : darken what's below
+		Renderer::setMatrix(trans);
+		Renderer::drawRect(0.0f, 0.0f, mSize.x(), mSize.y(), 0x0A0E1CE8, 0x05070FF4);
+	}
+
+	Renderer::setMatrix(trans);
+
+	float x = mCoverBox.x(), y = mCoverBox.y(), w = mCoverBox.z(), h = mCoverBox.w();
+	float radius = w * 0.035f;
+
+	// soft shadow under the cover
+	for (int i = 1; i <= 6; i++)
+	{
+		float grow = Renderer::getScreenHeight() * 0.006f * i;
+		Renderer::drawRoundRect(x - grow, y - grow + grow * 0.6f, w + grow * 2.0f, h + grow * 2.0f, radius + grow, 0x00000010);
+	}
+
+	if (mCover->hasImage())
+	{
+		mCover->setMaxSize(w, h);
+		mCover->render(trans);
+	}
+	else
+	{
+		// a glass square with a note
+		Renderer::drawRoundRect(x, y, w, h, radius, 0xFFFFFF1C);
+		mNote->render(trans);
+	}
+
+	mTitle->render(trans);
+	mArtist->render(trans);
+
+	Renderer::setMatrix(trans);
+	Vector4f& p = mProgressBox;
+	if (mMusic.active && !mMusic.live && mMusic.duration > 0)
+	{
+		Renderer::drawRoundRect(p.x(), p.y(), p.z(), p.w(), p.w() / 2.0f, 0xFFFFFF38);
+		float done = Math::round(p.z() * mMusic.progress());
+		if (done >= p.w())
+			Renderer::drawRoundRect(p.x(), p.y(), done, p.w(), p.w() / 2.0f, 0xFFFFFFFF);
+
+		mPosition->render(trans);
+		mDuration->render(trans);
+	}
+
+	mControls->render(trans);
+}
+
+std::vector<HelpPrompt> GuiAlbumArt::getHelpPrompts()
+{
+	std::vector<HelpPrompt> prompts;
+	prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
+	prompts.push_back(HelpPrompt(BUTTON_OK, _("SELECT")));
+	prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE")));
+	prompts.push_back(HelpPrompt("lr", _("PREVIOUS") + std::string("/") + _("NEXT")));
+	prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK")));
 	return prompts;
 }

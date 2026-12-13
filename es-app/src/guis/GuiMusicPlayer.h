@@ -5,6 +5,9 @@
 #include "guis/GuiSettings.h"
 #include "components/OptionListComponent.h"
 #include "streaming/MusicService.h"
+#include "streaming/NowPlaying.h"
+#include "components/ImageComponent.h"
+#include "components/TextComponent.h"
 
 class MusicNowPlayingRow;
 class MusicControlsRow;
@@ -48,6 +51,41 @@ private:
 	std::shared_ptr<MusicControlsRow> mControls;
 	std::string mSignature;
 	int mCheckTime;
+};
+
+// Full screen album art, from the album art widget beside the now playing bar : a large cover with the
+// title, the artist, the progress and the music buttons under it, over the theme's blurred home background
+// ( <image name="albumartBackground"> in its system view ).
+class GuiAlbumArt : public GuiComponent
+{
+public:
+	static void show(Window* window);
+
+	void update(int deltaTime) override;
+	bool input(InputConfig* config, Input input) override;
+	void render(const Transform4x4f& parentTrans) override;
+	std::vector<HelpPrompt> getHelpPrompts() override;
+
+private:
+	GuiAlbumArt(Window* window);
+	void updateInfo(bool force = false);
+
+	std::shared_ptr<ImageComponent> mBackground;
+	std::shared_ptr<ImageComponent> mCover;
+	std::shared_ptr<TextComponent> mNote;
+	std::shared_ptr<TextComponent> mTitle;
+	std::shared_ptr<TextComponent> mArtist;
+	std::shared_ptr<TextComponent> mPosition;
+	std::shared_ptr<TextComponent> mDuration;
+	std::shared_ptr<MusicControlsRow> mControls;
+
+	Vector4f mCoverBox;		// x, y, width, height
+	Vector4f mProgressBox;
+	NowPlaying mMusic;
+	std::string mSignature;
+	std::string mCoverPath;
+	int mCheckTime;
+	bool mHasBackground;
 };
 
 #endif
