@@ -66,6 +66,7 @@ public:
 	void render(const Transform4x4f& parentTrans) override;
 	std::vector<HelpPrompt> getHelpPrompts() override;
 	bool showsWindowClock() override { return false; }
+	bool allowsScreenSaver() override { return false; }	// the music keeps playing while it's open
 
 private:
 	GuiAlbumArt(Window* window);

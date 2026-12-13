@@ -530,7 +530,10 @@ void Window::update(int deltaTime)
 		}
 	}
 
-	mTimeSinceLastInput += deltaTime;
+	if (!mGuiStack.empty() && !mGuiStack.back()->allowsScreenSaver())
+		mTimeSinceLastInput = 0;
+	else
+		mTimeSinceLastInput += deltaTime;
 
 	if (peekGui())
 		peekGui()->update(deltaTime);
