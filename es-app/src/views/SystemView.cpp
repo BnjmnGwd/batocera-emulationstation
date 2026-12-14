@@ -32,6 +32,9 @@
 #include "streaming/MusicService.h"
 #include "streaming/NowPlaying.h"
 #include "guis/GuiMusicPlayer.h"
+#include "utils/Platform.h"
+#include "utils/FileSystemUtil.h"
+#include <thread>
 
 #define ROW_NOWPLAYING "nowplaying"
 
@@ -687,7 +690,54 @@ void SystemView::activateWidget(const std::string& id)
 	else if (id == "widgetart" || id == "widgetalbumart")
 		GuiAlbumArt::show(mWindow);
 
-	// widgetfreeview, widgetbatohot : placeholders for now
+	else if (id == "widgetfreeview")
+		switchToFreeview();
+
+	// widgetbatohot : a placeholder for now
+}
+
+// The Freeview button : the TV switches to its Freeview input over HDMI-CEC. ESPro's espro-freeview script
+// does it (setting espro.freeview.command to use another one), on its own thread : CEC takes a moment
+void SystemView::switchToFreeview()
+{
+	std::string command = Settings::getInstance()->getString("espro.freeview.command");
+	if (command.empty())
+	{
+		for (auto path : { "/userdata/system/espro-combined/espro/espro-freeview", "/userdata/system/espro/espro-freeview" })
+		{
+			if (Utils::FileSystem::exists(path))
+			{
+				command = std::string("bash ") + path;
+				break;
+			}
+		}
+	}
+
+	if (command.empty())
+	{
+		mWindow->displayNotificationMessage(_("THE FREEVIEW SCRIPT IS NOT INSTALLED"));
+		return;
+	}
+
+	Window* window = mWindow;
+	std::thread([window, command]
+	{
+		Utils::Platform::ProcessStartInfo process(command);
+		process.waitForExit = true;
+#ifndef WIN32
+		process.stdoutFilename = "espro-freeview-es.log";
+		process.stderrFilename = "espro-freeview-es.log";
+#endif
+		int code = process.run();
+
+		if (code == 0)
+			return;
+
+		window->postToUiThread([window, code]
+		{
+			window->displayNotificationMessage(code == 2 ? _("NO HDMI-CEC ADAPTER FOUND") : _("THE TV DID NOT TAKE THE HDMI-CEC COMMAND"));
+		});
+	}).detach();
 }
 
 bool SystemView::inputRow(InputConfig* config, Input input)
@@ -1171,6 +1221,8 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
 		prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
 		if (mRowFocus == "widgetpower")
 			prompts.push_back(HelpPrompt(BUTTON_OK, _("QUIT"), [&] { setRowFocus(""); GuiMenu::openQuitMenu_static(mWindow); }));
+		else if (mRowFocus == "widgetfreeview")
+			prompts.push_back(HelpPrompt(BUTTON_OK, "FREEVIEW", [&] { switchToFreeview(); }));
 		else if (mRowFocus == "widgetart" || mRowFocus == "widgetalbumart")
 			prompts.push_back(HelpPrompt(BUTTON_OK, _("OPEN"), [&] { setRowFocus(""); GuiAlbumArt::show(mWindow); }));
 		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setRowFocus(""); }));

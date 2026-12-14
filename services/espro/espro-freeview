@@ -1,0 +1,58 @@
+#!/bin/bash
+# ESPro : switch the TV to its Freeview input over HDMI-CEC (the Freeview button beside the now playing bar).
+#
+# Which input : /userdata/system/configs/espro/freeview.conf
+#   FREEVIEW_ADDRESS=0.0.0.0    the TV's own tuner (Freeview built into the TV, aerial cable) - the default
+#   FREEVIEW_ADDRESS=2.0.0.0    a box on HDMI 2 (3.0.0.0 for HDMI 3, ...)
+#
+# It sends "Set Stream Path" to every device (the TV switches to that input), through the kernel CEC
+# driver (cec-ctl, /dev/cec*) when the PC has one, or else libcec (cec-client, e.g. a Pulse-Eight USB adapter).
+#
+# Exit : 0 sent, 1 the adapter refused it, 2 no CEC adapter or tool found.
+# Test : bash espro-freeview          Log : /userdata/system/logs/espro-freeview.log
+
+CONF=/userdata/system/configs/espro/freeview.conf
+LOG=/userdata/system/logs/espro-freeview.log
+FREEVIEW_ADDRESS=0.0.0.0
+[ -f "$CONF" ] && . "$CONF"
+
+mkdir -p "$(dirname "$LOG")" 2>/dev/null
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; echo "$*"; }
+
+# 2.0.0.0 -> "20:00"
+if ! [[ "$FREEVIEW_ADDRESS" =~ ^[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]$ ]]; then
+	log "FREEVIEW_ADDRESS '$FREEVIEW_ADDRESS' is not a physical address like 2.0.0.0"
+	exit 1
+fi
+IFS=. read -r A B C D <<< "$FREEVIEW_ADDRESS"
+BYTES="$A$B:$C$D"
+
+# Kernel CEC (some GPUs and adapters expose /dev/cec0)
+if command -v cec-ctl >/dev/null 2>&1; then
+	for dev in /dev/cec*; do
+		[ -e "$dev" ] || continue
+		cec-ctl -d "$dev" --playback >/dev/null 2>&1		# take a logical address if nothing configured one
+		if cec-ctl -d "$dev" --to 15 --set-stream-path phys-addr="$FREEVIEW_ADDRESS" >> "$LOG" 2>&1; then
+			log "cec-ctl $dev : set stream path $FREEVIEW_ADDRESS"
+			exit 0
+		fi
+		log "cec-ctl $dev : refused"
+	done
+fi
+
+# libcec (Pulse-Eight USB-CEC adapter and others)
+if command -v cec-client >/dev/null 2>&1; then
+	if cec-client -l 2>/dev/null | grep -qi "^device:"; then
+		OUT=$(echo "tx 4F:86:$BYTES" | cec-client -s -t p -d 1 2>&1)
+		echo "$OUT" >> "$LOG"
+		if echo "$OUT" | grep -qiE "error|failed|could not"; then
+			log "cec-client : refused"
+			exit 1
+		fi
+		log "cec-client : set stream path $FREEVIEW_ADDRESS"
+		exit 0
+	fi
+fi
+
+log "no HDMI-CEC adapter found (no /dev/cec* for cec-ctl, no cec-client device)"
+exit 2

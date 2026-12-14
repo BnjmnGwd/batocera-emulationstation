@@ -110,6 +110,7 @@ private:
 	void	 setRowFocus(const std::string& id);
 	void	 moveRowFocus(int direction);
 	void	 activateWidget(const std::string& id);
+	void	 switchToFreeview();
 	bool	 inputRow(InputConfig* config, Input input);
 	void	 updateMusicBindings(bool force = false);
 	void	 openMusicScreen();
