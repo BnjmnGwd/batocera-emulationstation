@@ -1,23 +1,53 @@
 #!/bin/bash
-# ESPro : switch the TV to its Freeview input over HDMI-CEC (the Freeview button beside the now playing bar).
+# ESPro : switch the TV to Freeview (the Freeview button beside the now playing bar).
 #
-# Which input : /userdata/system/configs/espro/freeview.conf
-#   FREEVIEW_ADDRESS=0.0.0.0    the TV's own tuner (Freeview built into the TV, aerial cable) - the default
-#   FREEVIEW_ADDRESS=2.0.0.0    a box on HDMI 2 (3.0.0.0 for HDMI 3, ...)
+# Two ways, set in /userdata/system/configs/espro/freeview.conf :
 #
-# It sends "Set Stream Path" to every device (the TV switches to that input), through the kernel CEC
-# driver (cec-ctl, /dev/cec*) when the PC has one, or else libcec (cec-client, e.g. a Pulse-Eight USB adapter).
+# 1. Android TV over the network (no extra hardware) : FREEVIEW_TV_IP set
+#      FREEVIEW_TV_IP=192.168.1.50
+#      FREEVIEW_TV_COMMAND="input keyevent KEYCODE_TV"    the TV's own tuner (default); any "adb shell" command works
+#    The TV needs Developer options > Network debugging (or USB debugging on older TVs) turned on.
+#    Set it up once with :  bash espro-freeview pair <tv ip>   and accept the prompt on the TV.
 #
-# Exit : 0 sent, 1 the adapter refused it, 2 no CEC adapter or tool found.
+# 2. HDMI-CEC, when the PC has a CEC adapter (kernel /dev/cec* with cec-ctl, or libcec's cec-client) :
+#      FREEVIEW_ADDRESS=0.0.0.0    the TV's own tuner (default) ; 2.0.0.0 for a box on HDMI 2, ...
+#    It sends "Set Stream Path" to every device, and the TV switches to that input.
+#
+# Exit : 0 sent, 1 refused or no answer, 2 nothing to send it with, 3 the TV's "Allow" prompt wasn't accepted.
 # Test : bash espro-freeview          Log : /userdata/system/logs/espro-freeview.log
 
 CONF=/userdata/system/configs/espro/freeview.conf
 LOG=/userdata/system/logs/espro-freeview.log
+HERE="$(cd "$(dirname "$0")" && pwd)"
 FREEVIEW_ADDRESS=0.0.0.0
+FREEVIEW_TV_IP=
+FREEVIEW_TV_COMMAND="input keyevent KEYCODE_TV"
 [ -f "$CONF" ] && . "$CONF"
 
 mkdir -p "$(dirname "$LOG")" 2>/dev/null
 log() { echo "$(date '+%F %T') $*" >> "$LOG"; echo "$*"; }
+
+# bash espro-freeview pair <tv ip> : remember the TV, then send once and wait for the "Allow" on the TV
+if [ "$1" = "pair" ]; then
+	if [ -z "$2" ]; then echo "usage: bash espro-freeview pair <tv ip>"; exit 1; fi
+	mkdir -p "$(dirname "$CONF")"
+	touch "$CONF"
+	sed -i '/^FREEVIEW_TV_IP=/d' "$CONF"
+	echo "FREEVIEW_TV_IP=$2" >> "$CONF"
+	echo "Saved. Now accept \"Allow network debugging\" on the TV (tick Always allow), within 60 seconds."
+	ESPRO_ADB_ALLOW_WAIT=60 python3 "$HERE/espro-adb.py" "$2" "$FREEVIEW_TV_COMMAND"
+	code=$?
+	[ $code = 0 ] && log "paired with $2" || log "pairing with $2 failed ($code)"
+	exit $code
+fi
+
+# 1. Android TV over the network
+if [ -n "$FREEVIEW_TV_IP" ]; then
+	OUT=$(python3 "$HERE/espro-adb.py" "$FREEVIEW_TV_IP" "$FREEVIEW_TV_COMMAND" 2>&1)
+	code=$?
+	log "network $FREEVIEW_TV_IP : $FREEVIEW_TV_COMMAND -> $code $OUT"
+	exit $code
+fi
 
 # 2.0.0.0 -> "20:00"
 if ! [[ "$FREEVIEW_ADDRESS" =~ ^[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]\.[0-9a-fA-F]$ ]]; then
@@ -27,7 +57,7 @@ fi
 IFS=. read -r A B C D <<< "$FREEVIEW_ADDRESS"
 BYTES="$A$B:$C$D"
 
-# Kernel CEC (some GPUs and adapters expose /dev/cec0)
+# 2. Kernel CEC (some GPUs and adapters expose /dev/cec0)
 if command -v cec-ctl >/dev/null 2>&1; then
 	for dev in /dev/cec*; do
 		[ -e "$dev" ] || continue
@@ -54,5 +84,5 @@ if command -v cec-client >/dev/null 2>&1; then
 	fi
 fi
 
-log "no HDMI-CEC adapter found (no /dev/cec* for cec-ctl, no cec-client device)"
+log "no TV set up (FREEVIEW_TV_IP) and no HDMI-CEC adapter found (no /dev/cec* for cec-ctl, no cec-client device)"
 exit 2

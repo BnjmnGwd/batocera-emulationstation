@@ -696,7 +696,7 @@ void SystemView::activateWidget(const std::string& id)
 	// widgetbatohot : a placeholder for now
 }
 
-// The Freeview button : the TV switches to its Freeview input over HDMI-CEC. ESPro's espro-freeview script
+// The Freeview button : the TV switches to Freeview, over the network (Android TV) or HDMI-CEC. ESPro's espro-freeview script
 // does it (setting espro.freeview.command to use another one), on its own thread : CEC takes a moment
 void SystemView::switchToFreeview()
 {
@@ -735,7 +735,12 @@ void SystemView::switchToFreeview()
 
 		window->postToUiThread([window, code]
 		{
-			window->displayNotificationMessage(code == 2 ? _("NO HDMI-CEC ADAPTER FOUND") : _("THE TV DID NOT TAKE THE HDMI-CEC COMMAND"));
+			if (code == 2)
+				window->displayNotificationMessage(_("FREEVIEW IS NOT SET UP : NO TV ADDRESS AND NO HDMI-CEC ADAPTER"));
+			else if (code == 3)
+				window->displayNotificationMessage(_("ACCEPT THE NETWORK DEBUGGING PROMPT ON THE TV, THEN TRY AGAIN"));
+			else
+				window->displayNotificationMessage(_("THE TV DID NOT ANSWER"));
 		});
 	}).detach();
 }
