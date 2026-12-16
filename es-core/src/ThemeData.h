@@ -205,6 +205,8 @@ public:
 			float maxHeight = 0;			// fraction of screen height, 0 = default
 			float rowPadding = 0;			// fraction of screen height
 			float selectorInset = 0;		// fraction of screen height
+			float iconScale = 1.25f;			// menu row icon height relative to the text height
+			float iconGap = 0;				// space between row icon and text, fraction of screen height (0 = default)
 			float rowInset = 0;				// space between the selector edge and the row content, fraction of screen height
 			float contentPadding = 0;		// space between the panel edge and its content, fraction of screen height
 			std::string selectorImage;
