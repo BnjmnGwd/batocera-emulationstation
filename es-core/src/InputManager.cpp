@@ -1502,7 +1502,11 @@ std::string InputManager::configureEmulators() {
   pugi::xml_node root = doc.append_child("inputList");
   for (int player = 0; player < MAX_PLAYERS; player++)
     if (playerJoysticks[player] != NULL)
+    {
+      // Batocera 44's launcher maps hotkeys (evmapy) from each input's event code
+      playerJoysticks[player]->computeMissingCodes();
       playerJoysticks[player]->writeToXML(root);
+    }
   doc.save_file("/tmp/es_input_players.cfg");
 #endif
 
