@@ -142,12 +142,12 @@ void MenuComponent::addMenuIcon(Window* window, ComponentListRow& row, const std
 		auto icon = std::make_shared<ImageComponent>(window, true);
 		icon->setImage(iconPath);
 		icon->setColorShift(theme->Text.color);
-		icon->setResize(0, theme->Text.font->getLetterHeight() * 1.25f);
+		icon->setResize(0, theme->Text.font->getLetterHeight() * theme->Layout.iconScale);
 		row.addElement(icon, false);
 
 		// spacer between icon and text
 		auto spacer = std::make_shared<GuiComponent>(window);
-		spacer->setSize(10, 0);
+		spacer->setSize(theme->Layout.iconGap > 0 ? theme->Layout.iconGap * Renderer::getScreenHeight() : 10, 0);
 		row.addElement(spacer, false);
 
 		return;
@@ -172,7 +172,7 @@ void MenuComponent::addMenuIcon(Window* window, ComponentListRow& row, const std
 
 		// spacer between icon and text
 		auto spacer = std::make_shared<GuiComponent>(window);
-		spacer->setSize(10, 0);
+		spacer->setSize(theme->Layout.iconGap > 0 ? theme->Layout.iconGap * Renderer::getScreenHeight() : 10, 0);
 		row.addElement(spacer, false);
 	}
 }
