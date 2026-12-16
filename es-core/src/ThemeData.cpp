@@ -1,4 +1,6 @@
 #include "ThemeData.h"
+#include "TimeOfDay.h"
+#include <chrono>
 
 #include "components/ImageComponent.h"
 #include "components/TextComponent.h"
@@ -29,7 +31,7 @@
 #include <unordered_set>
 
 std::set<std::string> ThemeData::sSupportedItemTemplate { "imagegrid", "carousel", "gamecarousel", "textlist" };
-std::set<std::string> ThemeData::sSupportedViews        { "system", "basic", "detailed", "grid", "video", "gamecarousel", "menu", "screen", "splash"
+std::set<std::string> ThemeData::sSupportedViews        { "system", "basic", "detailed", "grid", "video", "gamecarousel", "menu", "menu_sunrise", "menu_day", "menu_dusk", "menu_night", "screen", "splash"
 #ifdef BATOCERA
 	, "controlcenter"
 #endif
@@ -879,6 +881,16 @@ void ThemeData::loadFile(const std::string& system, const std::map<std::string, 
 
 const std::shared_ptr<ThemeData::ThemeMenu>& ThemeData::getMenuTheme()
 {
+	// the time-of-day scene can change while ES runs : look at the clock now and then
+	static int lastCheck = 0;
+	const int now = (int)(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+	if (mMenuTheme != nullptr && now - lastCheck >= 20)
+	{
+		lastCheck = now;
+		if (mMenuTheme->Scene != TimeOfDay::current())
+			mMenuTheme = nullptr;
+	}
+
 	if (mMenuTheme == nullptr)
 	{
 		if (mDefaultTheme != nullptr)
@@ -2457,13 +2469,37 @@ std::string ThemeData::getThemeFromCurrentSet(const std::string& system)
 
 ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 {
+	// A theme can restyle the menu for each time-of-day scene with <view name="menu_day|menu_sunrise|menu_dusk|menu_night">.
+	// Properties found there replace the ones of the plain "menu" view, element by element.
+	Scene = TimeOfDay::current();
+
+	std::vector<std::shared_ptr<ThemeElement>> mergedElements;
+	auto getElem = [&](const std::string& id, const std::string& type) -> const ThemeElement*
+	{
+		const ThemeElement* base = theme->getElement("menu", id, type);
+		const ThemeElement* over = theme->getElement("menu_" + Scene, id, type);
+		if (over == nullptr)
+			return base;
+		if (base == nullptr)
+			return over;
+
+		auto merged = std::make_shared<ThemeElement>(*base);
+		for (auto& prop : over->properties)
+			merged->properties[prop.first] = prop.second;
+		if (!over->children.empty())
+			merged->children = over->children;
+
+		mergedElements.push_back(merged);
+		return merged.get();
+	};
+
 	Title.font = Font::get(FONT_SIZE_LARGE, Font::getDefaultPath(), true);
 	Footer.font = Font::get(FONT_SIZE_SMALL, Font::getDefaultPath(), true);
 	Text.font = Font::get(FONT_SIZE_MEDIUM, Font::getDefaultPath(), true);
 	TextSmall.font = Font::get(FONT_SIZE_SMALL, Font::getDefaultPath(), true);
 	Group.font = Font::get(FONT_SIZE_SMALL, Font::getDefaultPath(), true);
 
-	auto elem = theme->getElement("menu", "menubg", "menuBackground");
+	auto elem = getElem("menubg", "menuBackground");
 	if (elem)
 	{
 		if (elem->has("path") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("path")))
@@ -2511,7 +2547,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 		ThemeData::parseCustomShader(elem, &Background.menuShader, "menuShader");
 	}
 
-	elem = theme->getElement("menu", "menutitle", "menuText");
+	elem = getElem("menutitle", "menuText");
 	if (elem)
 	{
 		if (elem->has("fontPath") || elem->has("fontSize"))
@@ -2522,7 +2558,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Title.selectorColor = elem->get<unsigned int>("selectorColor");
 	}
 
-	elem = theme->getElement("menu", "menufooter", "menuText");
+	elem = getElem("menufooter", "menuText");
 	if (elem)
 	{
 		if (elem->has("fontPath") || elem->has("fontSize"))
@@ -2533,7 +2569,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Footer.selectorColor = elem->get<unsigned int>("selectorColor");
 	}
 
-	elem = theme->getElement("menu", "menugrid", "menuGrid");
+	elem = getElem("menugrid", "menuGrid");
 	if (elem)
 	{
 		if (elem->has("separatorColor"))
@@ -2543,7 +2579,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 		}
 	}
 
-	elem = theme->getElement("menu", "menutextsmall", "menuTextSmall");
+	elem = getElem("menutextsmall", "menuTextSmall");
 	if (elem)
 	{		
 		Group.visible = true;
@@ -2566,7 +2602,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Text.selectedColor = elem->get<unsigned int>("selectorColor");
 	}
 
-	elem = theme->getElement("menu", "menutext", "menuText");
+	elem = getElem("menutext", "menuText");
 	if (elem)
 	{
 		if (elem->has("fontPath") || elem->has("fontSize"))
@@ -2605,7 +2641,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 	}
 
 
-	elem = theme->getElement("menu", "menugroup", "menuGroup");
+	elem = getElem("menugroup", "menuGroup");
 	if (elem)
 	{
 		Group.visible = true;
@@ -2635,7 +2671,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 		}
 	}
 
-	elem = theme->getElement("menu", "menubutton", "menuButton");
+	elem = getElem("menubutton", "menuButton");
 	if (elem)
 	{
 		if (elem->has("path"))
@@ -2646,7 +2682,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Button.cornerSize = elem->get<Vector2f>("cornerSize");
 	}
 
-	elem = theme->getElement("menu", "menutextedit", "menuTextEdit");
+	elem = getElem("menutextedit", "menuTextEdit");
 	if (elem)
 	{
 		if (elem->has("active") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("active")))
@@ -2655,7 +2691,7 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Icons.textinput_ninepatch = elem->get<std::string>("inactive");
 	}
 
-	elem = theme->getElement("menu", "menuswitch", "menuSwitch");
+	elem = getElem("menuswitch", "menuSwitch");
 	if (elem)
 	{
 		if (elem->has("pathOn") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("pathOn")))
@@ -2664,12 +2700,12 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Icons.off = elem->get<std::string>("pathOff");
 	}
 
-	elem = theme->getElement("menu", "menuslider", "menuSlider");
+	elem = getElem("menuslider", "menuSlider");
 	if (elem && elem->has("path") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("path")))
 		Icons.knob = elem->get<std::string>("path");
 
 	
-	elem = theme->getElement("menu", "menuicons", "menuIcons");
+	elem = getElem("menuicons", "menuIcons");
 	if (elem)
 	{
 		for (auto prop : elem->properties)
@@ -2752,7 +2788,7 @@ std::vector<std::pair<std::string, std::string>> ThemeData::getViewsOfTheme()
 	std::vector<std::pair<std::string, std::string>> ret;
 	for (auto it = mViews.cbegin(); it != mViews.cend(); ++it)
 	{
-		if (it->first == "menu" || it->first == "system" || it->first == "screen" || it->first == "splash")
+		if (it->first == "menu" || it->first.rfind("menu_", 0) == 0 || it->first == "system" || it->first == "screen" || it->first == "splash")
 			continue;
 
 		ret.emplace_back(it->first, it->second.displayName.empty() ? it->first : it->second.displayName);

@@ -216,6 +216,8 @@ public:
 
 		std::string menuCase(const std::string& text) const;
 
+		std::string Scene;				// time-of-day scene this menu theme was built for
+
 		std::string getMenuIcon(const std::string name)
 		{
 			auto it = mMenuIcons.find(name);
