@@ -111,6 +111,7 @@ private:
 	void	 moveRowFocus(int direction);
 	void	 activateWidget(const std::string& id);
 	void	 switchToFreeview();
+	void	 launchBatohot();
 	bool	 inputRow(InputConfig* config, Input input);
 	void	 updateMusicBindings(bool force = false);
 	void	 openMusicScreen();

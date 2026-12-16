@@ -694,7 +694,53 @@ void SystemView::activateWidget(const std::string& id)
 	else if (id == "widgetfreeview")
 		switchToFreeview();
 
-	// widgetbatohot : a placeholder for now
+	else if (id == "widgetbatohot")
+		launchBatohot();
+}
+
+// The controller button : Batohot's settings app, a game in Ports. The first Ports game whose name or file
+// has "batohot" in it, or the file set in espro.batohot.game
+void SystemView::launchBatohot()
+{
+	auto ports = SystemData::getSystem("ports");
+	if (ports == nullptr)
+	{
+		mWindow->displayNotificationMessage(_("BATOHOT WAS NOT FOUND IN PORTS"));
+		return;
+	}
+
+	std::string wanted = Settings::getInstance()->getString("espro.batohot.game");
+
+	FileData* found = nullptr;
+	for (auto game : ports->getRootFolder()->getFilesRecursive(GAME))
+	{
+		if (!wanted.empty())
+		{
+			if (game->getPath() == wanted)
+			{
+				found = game;
+				break;
+			}
+			continue;
+		}
+
+		std::string name = Utils::String::toLower(game->getName());
+		std::string file = Utils::String::toLower(Utils::FileSystem::getFileName(game->getPath()));
+		if (name.find("batohot") != std::string::npos || file.find("batohot") != std::string::npos)
+		{
+			found = game;
+			break;
+		}
+	}
+
+	if (found == nullptr)
+	{
+		mWindow->displayNotificationMessage(_("BATOHOT WAS NOT FOUND IN PORTS"));
+		return;
+	}
+
+	setRowFocus("");
+	ViewController::get()->launch(found);
 }
 
 // The Freeview button : the TV switches to Freeview, over the network (Android TV) or HDMI-CEC. ESPro's espro-freeview script
@@ -1228,6 +1274,8 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
 		prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
 		if (mRowFocus == "widgetpower")
 			prompts.push_back(HelpPrompt(BUTTON_OK, _("QUIT"), [&] { setRowFocus(""); GuiMenu::openQuitMenu_static(mWindow); }));
+		else if (mRowFocus == "widgetbatohot")
+			prompts.push_back(HelpPrompt(BUTTON_OK, _("CONTROLLERS"), [&] { launchBatohot(); }));
 		else if (mRowFocus == "widgetfreeview")
 			prompts.push_back(HelpPrompt(BUTTON_OK, "FREEVIEW", [&] { switchToFreeview(); }));
 		else if (mRowFocus == "widgetart" || mRowFocus == "widgetalbumart")
