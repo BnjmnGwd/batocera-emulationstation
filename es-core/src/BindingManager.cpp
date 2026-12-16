@@ -11,6 +11,7 @@
 #include "utils/Platform.h"
 #include "SystemConf.h"
 #include "utils/MathExpr.h"
+#include "utils/TimeUtil.h"
 #include "streaming/NowPlaying.h"
 
 BindableProperty BindableProperty::Null;
@@ -25,6 +26,13 @@ class GlobalBinding : public IBindable
 
 		if (name == "clock")
 			return Settings::DrawClock();
+
+		// the time and date, for a clock in the theme ( kept fresh by the system view )
+		if (name == "time")
+			return Utils::Time::timeToString(time(0), Settings::ClockMode12() ? "%I:%M %p" : "%H:%M");
+
+		if (name == "date")
+			return Utils::Time::timeToString(time(0), "%a %d %b");
 
 		if (name == "architecture")
 			return Utils::Platform::getArchString();
@@ -272,7 +280,7 @@ bool BindingManager::hasMusicBindings(GuiComponent* comp)
 		return false;
 
 	for (auto expression : comp->getBindingExpressions())
-		if (expression.second.find("{music:") != std::string::npos)
+		if (expression.second.find("{music:") != std::string::npos || expression.second.find("{global:time}") != std::string::npos || expression.second.find("{global:date}") != std::string::npos)
 			return true;
 
 	for (auto storyBoard : comp->mStoryBoards)

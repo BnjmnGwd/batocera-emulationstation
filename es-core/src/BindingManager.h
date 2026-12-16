@@ -108,7 +108,7 @@ class BindingManager
 {
 public:
 	static void          updateBindings(GuiComponent* comp, IBindable* system, bool recursive = true);
-	static bool          hasMusicBindings(GuiComponent* comp);	// uses {music:...}, in itself or its children
+	static bool          hasMusicBindings(GuiComponent* comp);	// uses {music:...}, {global:time} or {global:date} : the system view refreshes them
 	static std::string   evaluateBindableExpression(const std::string& xp, IBindable* bindable);
 
 private:
