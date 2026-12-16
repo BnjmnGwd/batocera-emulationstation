@@ -11,6 +11,8 @@
 #include "utils/Platform.h"
 #include "SystemConf.h"
 #include "utils/MathExpr.h"
+#include "utils/TimeUtil.h"
+#include <ctime>
 #include "streaming/NowPlaying.h"
 #include "TimeOfDay.h"
 
@@ -26,6 +28,20 @@ class GlobalBinding : public IBindable
 
 		if (name == "clock")
 			return Settings::DrawClock();
+
+		// the time and date, for a clock in the theme ( kept fresh by the system view )
+		if (name == "time")
+			return Utils::Time::timeToString(time(0), Settings::ClockMode12() ? "%I:%M %p" : "%H:%M");
+
+		if (name == "date")
+		{
+			// e.g. "Wed 16 Dec" ( Utils::Time only knows the numeric fields )
+			time_t now = time(0);
+			char buf[64];
+			if (strftime(buf, sizeof(buf), "%a %d %b", localtime(&now)) == 0)
+				return std::string();
+			return std::string(buf);
+		}
 
 		if (name == "architecture")
 			return Utils::Platform::getArchString();
@@ -292,7 +308,7 @@ bool BindingManager::hasMusicBindings(GuiComponent* comp)
 		return false;
 
 	for (auto expression : comp->getBindingExpressions())
-		if (expression.second.find("{music:") != std::string::npos)
+		if (expression.second.find("{music:") != std::string::npos || expression.second.find("{global:time}") != std::string::npos || expression.second.find("{global:date}") != std::string::npos)
 			return true;
 
 	for (auto storyBoard : comp->mStoryBoards)

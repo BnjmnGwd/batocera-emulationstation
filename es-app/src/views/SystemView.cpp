@@ -34,6 +34,7 @@
 #include "streaming/NowPlaying.h"
 #include "guis/GuiMusicPlayer.h"
 #include "utils/Platform.h"
+#include "utils/TimeUtil.h"
 #include "utils/FileSystemUtil.h"
 #include <thread>
 
@@ -805,7 +806,8 @@ void SystemView::updateMusicBindings(bool force)
 	if (musicExtras.empty())
 		return;
 
-	std::string signature = NowPlaying::get().signature();
+	// the clock's {global:time} changes once a minute
+	std::string signature = NowPlaying::get().signature() + "|" + Utils::Time::timeToString(time(0), "%H:%M %d");
 	if (!force && signature == mMusicSignature)
 		return;
 
@@ -997,7 +999,7 @@ void SystemView::updateExtraTextBinding()
 	for (auto extra : mEntries[mCursor].backgroundExtras)
 		BindingManager::updateBindings(extra, system);
 
-	mMusicSignature = NowPlaying::get().signature();
+	mMusicSignature = NowPlaying::get().signature() + "|" + Utils::Time::timeToString(time(0), "%H:%M %d");
 }
 
 void SystemView::onCursorChanged(const CursorState& state)
