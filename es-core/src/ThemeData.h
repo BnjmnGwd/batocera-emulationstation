@@ -146,6 +146,9 @@ struct MenuBackground
 
 	Renderer::ShaderInfo shader;
 	Renderer::ShaderInfo menuShader;
+
+	std::string		menuPath;			// artwork of the big menu panels only (path then serves the popups and dialogs)
+	Vector2f		menuCornerSize;
 };
 
 struct MenuGroupElement

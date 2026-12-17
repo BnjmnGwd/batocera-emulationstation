@@ -21,7 +21,7 @@ GuiInfoPopup::GuiInfoPopup(Window* window, std::string message, int duration, co
 
 	std::shared_ptr<TextComponent> s = std::make_shared<TextComponent>(mWindow,
 		"",
-		Font::get(FONT_SIZE_MINI),
+		theme->Background.menuPath.empty() ? Font::get(FONT_SIZE_MINI) : theme->TextSmall.font,
 		theme->Text.color,
 		ALIGN_CENTER);
 

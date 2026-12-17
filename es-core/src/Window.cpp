@@ -412,7 +412,7 @@ void Window::processSongTitleNotifications()
 
 	if (AudioManager::isInitialized() && AudioManager::getInstance()->songNameChanged())
 	{
-		if (Settings::getInstance()->getBool("audio.display_titles") && !NowPlaying::barShown)
+		if (Settings::getInstance()->getBool("audio.display_titles") && !NowPlaying::barShown && !NowPlaying::barInTheme)
 		{
 			std::string songName = AudioManager::getInstance()->getSongName();
 			if (!songName.empty())

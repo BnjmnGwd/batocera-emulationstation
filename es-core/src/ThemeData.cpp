@@ -653,6 +653,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 	{ "menuBackground", {
 		{ "path", PATH },
 		{ "fadePath", PATH },
+		{ "menuPath", PATH },
+		{ "menuCornerSize", NORMALIZED_PAIR },
 		{ "color", COLOR },
 		{ "centerColor", COLOR },
 		{ "cornerSize", NORMALIZED_PAIR },
@@ -2510,6 +2512,12 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 	{
 		if (elem->has("path") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("path")))
 			Background.path = elem->get<std::string>("path");
+
+		if (elem->has("menuPath") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("menuPath")))
+			Background.menuPath = elem->get<std::string>("menuPath");
+
+		if (elem->has("menuCornerSize"))
+			Background.menuCornerSize = elem->get<Vector2f>("menuCornerSize");
 
 		if (elem->has("fadePath") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("fadePath")))
 			Background.fadePath = elem->get<std::string>("fadePath");

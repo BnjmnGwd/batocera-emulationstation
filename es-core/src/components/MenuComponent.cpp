@@ -38,12 +38,16 @@ MenuComponent::MenuComponent(Window* window,
 
 	mGrid.setZIndex(10);
 
-	mBackground.setImagePath(theme->Background.path, false);
+	// a theme can give the big panels their own artwork (already frosted, no live blur) and keep
+	// "path" for the small popups and dialogs
+	const bool ownArt = !theme->Background.menuPath.empty();
+	mBackground.setImagePath(ownArt ? theme->Background.menuPath : theme->Background.path, false);
 	mBackground.setEdgeColor(theme->Background.color);
 	mBackground.setCenterColor(theme->Background.centerColor);
-	mBackground.setDrawScale(theme->patchScale());
-	mBackground.setCornerSize(theme->Background.cornerSize);
-	mBackground.setPostProcessShader(theme->Background.menuShader);
+	mBackground.setDrawScale(ownArt ? theme->patchScale() : 1.0f);
+	mBackground.setCornerSize(ownArt ? theme->Background.menuCornerSize : theme->Background.cornerSize);
+	if (!ownArt)
+		mBackground.setPostProcessShader(theme->Background.menuShader);
 	mBackground.setZIndex(2);
 
 	// set up title
