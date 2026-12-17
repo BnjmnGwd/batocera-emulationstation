@@ -168,6 +168,11 @@ bool ThemeStoryboard::fromXmlNode(const pugi::xml_node& root, const std::map<std
 					else if (!arepeat.empty() && arepeat != "none") 						
 						anim->repeat = Utils::String::toInteger(arepeat);
 				}								
+				else if (strcmp(xattr.name(), "sync") == 0)
+				{
+					std::string sync = Utils::String::toLower(xattr.as_string());
+					anim->syncGlobal = (sync == "global" || sync == "true" || sync == "1");
+				}
 				else if (strcmp(xattr.name(), "autoreverse") == 0 || strcmp(xattr.name(), "autoReverse") == 0)
 				{
 					std::string areverse = xattr.as_string();
@@ -176,6 +181,15 @@ bool ThemeStoryboard::fromXmlNode(const pugi::xml_node& root, const std::map<std
 				else if (strcmp(xattr.name(), "mode") == 0 || strcmp(xattr.name(), "easingMode") == 0)
 					mode = Utils::String::toLower(xattr.as_string());
 			}
+
+			// Only an endless animation can follow a shared clock : "begin" then says where in the cycle it is
+			if (anim->syncGlobal && anim->repeat == 0 && anim->duration > 0)
+			{
+				anim->phase = anim->begin;
+				anim->begin = 0;
+			}
+			else
+				anim->syncGlobal = false;
 
 			if (mode == "easein")
 				anim->easingMode = ThemeAnimation::EasingMode::EaseIn;

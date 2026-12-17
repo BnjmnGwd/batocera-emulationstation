@@ -6,6 +6,7 @@
 #include <vector>
 #include <map>
 #include <set>
+#include <chrono>
 
 class StoryAnimation
 {
@@ -24,15 +25,32 @@ public:
 		if (animation == nullptr)
 			return false;
 
-		if (_isReversed)
-			_currentTime -= elapsed;
-		else
-			_currentTime += elapsed;
-
 		bool ended = false;
 		bool pseudoEnd = false;
 
-		if (!_isReversed && _currentTime > animation->duration)
+		if (animation->syncGlobal)
+		{
+			// The position in the cycle comes from the clock all the copies share, not from when this one started
+			long long now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+			int cycle = animation->autoReverse ? animation->duration * 2 : animation->duration;
+			int at = (int)((now + animation->phase) % cycle);
+
+			_isReversed = at >= animation->duration;
+			_currentTime = _isReversed ? cycle - at : at;
+		}
+		else
+		{
+			if (_isReversed)
+				_currentTime -= elapsed;
+			else
+				_currentTime += elapsed;
+		}
+
+		if (animation->syncGlobal)
+		{
+			// never ends
+		}
+		else if (!_isReversed && _currentTime > animation->duration)
 		{
 			if (animation->autoReverse)
 			{

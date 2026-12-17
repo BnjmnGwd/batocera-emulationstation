@@ -25,6 +25,8 @@ public:
 		repeat = 1;
 		duration = 0;
 		begin = 0;
+		syncGlobal = false;
+		phase = 0;
 		autoReverse = false;
 		easingMode = EasingMode::Linear;
 		enabled = true;
@@ -36,6 +38,9 @@ public:
 	std::string propertyName;
 	int duration;
 	int begin;
+	bool syncGlobal;	// sync="global" : an endless animation whose position comes from one shared clock, so every copy of the
+						// element (one per system in the system view) is at the same point and a restart doesn't show
+	int phase;			// where in the cycle the shared clock starts it, in ms (the "begin" of a synced animation)
 	bool autoReverse;	
 	int repeat; // 0 = forever
 	EasingMode easingMode;
