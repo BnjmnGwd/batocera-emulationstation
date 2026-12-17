@@ -41,6 +41,7 @@ MenuComponent::MenuComponent(Window* window,
 	mBackground.setImagePath(theme->Background.path, false);
 	mBackground.setEdgeColor(theme->Background.color);
 	mBackground.setCenterColor(theme->Background.centerColor);
+	mBackground.setDrawScale(theme->patchScale());
 	mBackground.setCornerSize(theme->Background.cornerSize);
 	mBackground.setPostProcessShader(theme->Background.menuShader);
 	mBackground.setZIndex(2);
@@ -445,7 +446,9 @@ void MenuComponent::onSizeChanged()
 
 	// update grid row/col sizes
 	mGrid.setRowHeight(0, TITLE_HEIGHT, false);
-	mGrid.setRowHeight(3, getButtonGridHeight(), false);
+	// the gap under the list belongs to the button row, so the list shows whole rows only
+	const float bottomGap = ThemeData::getMenuTheme()->Layout.rowPadding * Renderer::getScreenHeight() * 2.5f;
+	mGrid.setRowHeight(3, getButtonGridHeight() + bottomGap, false);
 
 	if (mTabs == nullptr || mTabs->size() == 0)
 		mGrid.setRowHeight(1, 0.00001f);

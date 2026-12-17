@@ -36,7 +36,7 @@ GuiWifi::GuiWifi(Window* window, const std::string title, std::string data, cons
 	if (Renderer::ScreenSettings::fullScreenMenus())
 		mMenu.setPosition((Renderer::getScreenWidth() - mMenu.getSize().x()) / 2, (Renderer::getScreenHeight() - mMenu.getSize().y()) / 2);
 	else
-		mMenu.setPosition((Renderer::getScreenWidth() - mMenu.getSize().x()) / 2, Renderer::getScreenHeight() * 0.15f);
+		mMenu.setPosition((Renderer::getScreenWidth() - mMenu.getSize().x()) / 2, ThemeData::getMenuTheme()->menuTop(mMenu.getSize().y()));
 }
 
 void GuiWifi::load(std::vector<std::string> ssids)

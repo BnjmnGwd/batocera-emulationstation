@@ -22,6 +22,7 @@ ButtonComponent::ButtonComponent(Window* window, const std::string& text, const 
 	mTextColorFocused = menuTheme->Text.selectedColor;
 	mColor = menuTheme->Text.color;
 	mColorFocused = menuTheme->Text.selectorColor;
+	mBox.setDrawScale(menuTheme->patchScale());
 	mBox.setCornerSize(menuTheme->Button.cornerSize);
 	mRenderNonFocusedBackground = true;
 

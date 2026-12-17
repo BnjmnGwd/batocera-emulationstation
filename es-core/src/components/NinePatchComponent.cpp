@@ -111,8 +111,8 @@ void NinePatchComponent::buildVertices()
 		return;
 
 	// when the box is smaller than two corners, draw the corners smaller (not cropped) so the slices never overlap
-	const float drawCornerX = Math::min(mCornerSize.x(), Math::max(0.0f, (mSize.x() - mPadding.x() - mPadding.z()) / 2.0f));
-	const float drawCornerY = Math::min(mCornerSize.y(), Math::max(0.0f, (mSize.y() - mPadding.y() - mPadding.w()) / 2.0f));
+	const float drawCornerX = Math::min(mCornerSize.x() * mDrawScale, Math::max(0.0f, (mSize.x() - mPadding.x() - mPadding.z()) / 2.0f));
+	const float drawCornerY = Math::min(mCornerSize.y() * mDrawScale, Math::max(0.0f, (mSize.y() - mPadding.y() - mPadding.w()) / 2.0f));
 
 	const float imgSizeX[3] = { drawCornerX, mSize.x() - drawCornerX * 2 - mPadding.x() - mPadding.z(), drawCornerX };
 	const float imgSizeY[3] = { drawCornerY, mSize.y() - drawCornerY * 2 - mPadding.y() - mPadding.w(), drawCornerY };
@@ -359,9 +359,11 @@ void NinePatchComponent::fitTo(Vector2f size, Vector3f position, Vector2f paddin
 	position[0] -= padding.x() / 2;
 	position[1] -= padding.y() / 2;
 
-	setSize(size + mCornerSize * 2);
-	setPosition(position.x() + Math::lerp(-mCornerSize.x(), mCornerSize.x(), mOrigin.x()),
-				position.y() + Math::lerp(-mCornerSize.y(), mCornerSize.y(), mOrigin.y()));
+	const Vector2f corner = mCornerSize * mDrawScale;
+
+	setSize(size + corner * 2);
+	setPosition(position.x() + Math::lerp(-corner.x(), corner.x(), mOrigin.x()),
+				position.y() + Math::lerp(-corner.y(), corner.y(), mOrigin.y()));
 }
 
 void NinePatchComponent::setImagePath(const std::string& path, bool asyncLoading)

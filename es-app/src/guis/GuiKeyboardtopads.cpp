@@ -51,7 +51,7 @@ GuiKeyboardtopads::GuiKeyboardtopads(Window* window, Keyboardtopad ktp)
 	if (Renderer::ScreenSettings::fullScreenMenus())
 		mMenu.setPosition((Renderer::getScreenWidth() - mMenu.getSize().x()) / 2, (Renderer::getScreenHeight() - mMenu.getSize().y()) / 2);
 	else
-		mMenu.setPosition((mSize.x() - mMenu.getSize().x()) / 2, Renderer::getScreenHeight() * 0.15f);
+		mMenu.setPosition((mSize.x() - mMenu.getSize().x()) / 2, ThemeData::getMenuTheme()->menuTop(mMenu.getSize().y()));
 
 	onFinalize([this, window]
 	{

@@ -198,6 +198,19 @@ void ComponentList::update(int deltaTime)
 
 	listUpdate(deltaTime);
 
+	// ease the highlighted row's label up to its magnified size, and the others back
+	if (size())
+	{
+		mRowMagnify.resize(mEntries.size(), 0.0f);
+		const float step = Math::min(1.0f, deltaTime / 110.0f);
+		const bool grow = !mReadOnly && mFocused && ThemeData::getMenuTheme()->Layout.selectedScale != 1.0f;
+		for (unsigned int i = 0; i < mRowMagnify.size(); i++)
+		{
+			const float target = (grow && (int)i == mCursor) ? 1.0f : 0.0f;
+			mRowMagnify[i] += Math::max(-step, Math::min(step, target - mRowMagnify[i]));
+		}
+	}
+
 	if(size())
 	{
 		if (mUpdateType == ComponentListFlags::UpdateType::UPDATE_ALWAYS)
@@ -355,6 +368,8 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 
 	std::vector<float> rowHeights(mEntries.size(), -1.0f);
 	std::vector<GuiComponent*> drawAfterCursor;
+	std::vector<std::pair<GuiComponent*, float>> drawMagnified;
+	const float selectedScale = menuTheme->Layout.selectedScale;
 
 	for (unsigned int i = 0; i < mEntries.size(); i++)
 	{
@@ -373,6 +388,7 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 				{
 					const float inset = menuTheme->Layout.selectorInset * Renderer::getScreenHeight();
 					mSelectorPatch.setImagePath(menuTheme->Layout.selectorImage, false);
+					mSelectorPatch.setDrawScale(menuTheme->patchScale());
 					mSelectorPatch.setCornerSize(menuTheme->Layout.selectorCorner);
 					mSelectorPatch.setEdgeColor(selectorColor);
 					mSelectorPatch.setCenterColor(selectorColor);
@@ -404,6 +420,15 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 			//	Renderer::drawRect(0.0f, y, mSize.x(), rowHeight, 0x00000010, 0x00000010);
 			}
 
+			// the label of the highlighted row (leftmost text) is drawn a little larger
+			GuiComponent* magnified = nullptr;
+			if (selectedScale != 1.0f && i < mRowMagnify.size() && mRowMagnify[i] > 0.001f && !entry.data.group)
+			{
+				for (auto& element : entry.data.elements)
+					if (element.component->isKindOf<TextComponent>() && (!magnified || element.component->getPosition().x() < magnified->getPosition().x()))
+						magnified = element.component.get();
+			}
+
 			for (auto& element : entry.data.elements)
 			{				
 				if (!mReadOnly && Settings::DebugMouse() && i == mHotRow)
@@ -419,7 +444,9 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 						element.component->setColor(textColor);
 				}
 					
-				if (element.component->isKindOf<TextComponent>())
+				if (element.component.get() == magnified)
+					drawMagnified.push_back(std::make_pair(magnified, 1.0f + (selectedScale - 1.0f) * mRowMagnify[i]));
+				else if (element.component->isKindOf<TextComponent>())
 					drawAfterCursor.push_back(element.component.get());
 				else
 					element.component->render(trans);
@@ -433,6 +460,21 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 
 	for (auto it : drawAfterCursor)
 		it->render(trans);
+
+	for (auto& it : drawMagnified)
+	{
+		// grow around the left edge, vertical centre of the label
+		const Vector3f pos = it.first->getPosition();
+		const Vector2f size = it.first->getSize();
+		const float px = pos.x();
+		const float py = pos.y() + size.y() / 2.0f;
+
+		Transform4x4f t = trans;
+		t.translate(Vector3f(px, py, 0));
+		t.scale(Vector3f(it.second, it.second, 1));
+		t.translate(Vector3f(-px, -py, 0));
+		it.first->render(t);
+	}
 
 	// draw separators
 	if (separatorColor != 0 ||  menuTheme->Group.separatorColor != 0)
