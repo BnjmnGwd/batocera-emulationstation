@@ -34,6 +34,7 @@
 #include "streaming/NowPlaying.h"
 #include "guis/GuiMusicPlayer.h"
 #include "utils/Platform.h"
+#include "utils/TimeUtil.h"
 #include "utils/FileSystemUtil.h"
 #include <thread>
 
@@ -694,10 +695,56 @@ void SystemView::activateWidget(const std::string& id)
 	else if (id == "widgetfreeview")
 		switchToFreeview();
 
-	// widgetbatohot : a placeholder for now
+	else if (id == "widgetbatohot")
+		launchBatohot();
 }
 
-// The Freeview button : the TV switches to its Freeview input over HDMI-CEC. ESPro's espro-freeview script
+// The controller button : Batohot's settings app, a game in Ports. The first Ports game whose name or file
+// has "batohot" in it, or the file set in espro.batohot.game
+void SystemView::launchBatohot()
+{
+	auto ports = SystemData::getSystem("ports");
+	if (ports == nullptr)
+	{
+		mWindow->displayNotificationMessage(_("BATOHOT WAS NOT FOUND IN PORTS"));
+		return;
+	}
+
+	std::string wanted = Settings::getInstance()->getString("espro.batohot.game");
+
+	FileData* found = nullptr;
+	for (auto game : ports->getRootFolder()->getFilesRecursive(GAME))
+	{
+		if (!wanted.empty())
+		{
+			if (game->getPath() == wanted)
+			{
+				found = game;
+				break;
+			}
+			continue;
+		}
+
+		std::string name = Utils::String::toLower(game->getName());
+		std::string file = Utils::String::toLower(Utils::FileSystem::getFileName(game->getPath()));
+		if (name.find("batohot") != std::string::npos || file.find("batohot") != std::string::npos)
+		{
+			found = game;
+			break;
+		}
+	}
+
+	if (found == nullptr)
+	{
+		mWindow->displayNotificationMessage(_("BATOHOT WAS NOT FOUND IN PORTS"));
+		return;
+	}
+
+	setRowFocus("");
+	ViewController::get()->launch(found);
+}
+
+// The Freeview button : the TV switches to Freeview, over the network (Android TV) or HDMI-CEC. ESPro's espro-freeview script
 // does it (setting espro.freeview.command to use another one), on its own thread : CEC takes a moment
 void SystemView::switchToFreeview()
 {
@@ -736,7 +783,12 @@ void SystemView::switchToFreeview()
 
 		window->postToUiThread([window, code]
 		{
-			window->displayNotificationMessage(code == 2 ? _("NO HDMI-CEC ADAPTER FOUND") : _("THE TV DID NOT TAKE THE HDMI-CEC COMMAND"));
+			if (code == 2)
+				window->displayNotificationMessage(_("FREEVIEW IS NOT SET UP : NO TV ADDRESS AND NO HDMI-CEC ADAPTER"));
+			else if (code == 3)
+				window->displayNotificationMessage(_("ACCEPT THE NETWORK DEBUGGING PROMPT ON THE TV, THEN TRY AGAIN"));
+			else
+				window->displayNotificationMessage(_("THE TV DID NOT ANSWER"));
 		});
 	}).detach();
 }
@@ -800,7 +852,8 @@ void SystemView::updateMusicBindings(bool force)
 	if (musicExtras.empty())
 		return;
 
-	std::string signature = NowPlaying::get().signature();
+	// the clock's {global:time} changes once a minute
+	std::string signature = NowPlaying::get().signature() + "|" + Utils::Time::timeToString(time(0), "%H:%M %d");
 	if (!force && signature == mMusicSignature)
 		return;
 
@@ -992,7 +1045,7 @@ void SystemView::updateExtraTextBinding()
 	for (auto extra : mEntries[mCursor].backgroundExtras)
 		BindingManager::updateBindings(extra, system);
 
-	mMusicSignature = NowPlaying::get().signature();
+	mMusicSignature = NowPlaying::get().signature() + "|" + Utils::Time::timeToString(time(0), "%H:%M %d");
 }
 
 void SystemView::onCursorChanged(const CursorState& state)
@@ -1251,6 +1304,8 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
 		prompts.push_back(HelpPrompt("left/right", _("CHOOSE")));
 		if (mRowFocus == "widgetpower")
 			prompts.push_back(HelpPrompt(BUTTON_OK, _("QUIT"), [&] { setRowFocus(""); GuiMenu::openQuitMenu_static(mWindow); }));
+		else if (mRowFocus == "widgetbatohot")
+			prompts.push_back(HelpPrompt(BUTTON_OK, _("CONTROLLERS"), [&] { launchBatohot(); }));
 		else if (mRowFocus == "widgetfreeview")
 			prompts.push_back(HelpPrompt(BUTTON_OK, "FREEVIEW", [&] { switchToFreeview(); }));
 		else if (mRowFocus == "widgetart" || mRowFocus == "widgetalbumart")

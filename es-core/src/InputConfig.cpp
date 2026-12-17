@@ -5,11 +5,53 @@
 #include "Settings.h"
 #include "utils/StringUtil.h"
 
+#if !defined(WIN32)
+#include <dlfcn.h>
+#endif
+
 #ifdef HAVE_UDEV
 #include <libudev.h>
 #include "utils/FileSystemUtil.h"
 #endif
 
+
+// Batocera's SDL exports these (sdl2_input_p003_extra_functions.patch). They are looked up at
+// run time, so the build doesn't need Batocera's SDL headers and runs on any SDL.
+typedef int (*SdlEventCodeById)(int device_instance_id, int index);
+
+static SdlEventCodeById findSdlFunction(const char* name)
+{
+#if !defined(WIN32)
+	return (SdlEventCodeById) dlsym(RTLD_DEFAULT, name);
+#else
+	return nullptr;
+#endif
+}
+
+void Input::computeCode()
+{
+	if (device == DEVICE_KEYBOARD || device == DEVICE_CEC)
+		return;
+
+	static SdlEventCodeById buttonCode = findSdlFunction("SDL_JoystickButtonEventCodeById");
+	static SdlEventCodeById axisCode = findSdlFunction("SDL_JoystickAxisEventCodeById");
+	static SdlEventCodeById hatCode = findSdlFunction("SDL_JoystickHatEventCodeById");
+
+	switch (type)
+	{
+	case TYPE_AXIS:
+		if (axisCode) code = axisCode(device, id);
+		break;
+	case TYPE_BUTTON:
+		if (buttonCode) code = buttonCode(device, id);
+		break;
+	case TYPE_HAT:
+		if (hatCode) code = hatCode(device, id);
+		break;
+	default:
+		break;
+	}
+}
 
 //some util functions
 std::string inputTypeToString(InputType type)
@@ -297,8 +339,17 @@ void InputConfig::loadFromXML(pugi::xml_node& node)
 		if(value == 0)
 			LOG(LogWarning) << "WARNING: InputConfig value is 0 for " << type << " " << id << "!\n";
 
-		mNameMap[toLower(name)] = Input(mDeviceId, typeEnum, id, value, true);
+		Input in(mDeviceId, typeEnum, id, value, true);
+		in.code = input.attribute("code").as_int(-1);
+		mNameMap[toLower(name)] = in;
 	}
+}
+
+void InputConfig::computeMissingCodes()
+{
+	for (auto& it : mNameMap)
+		if (it.second.configured && it.second.code == -1)
+			it.second.computeCode();
 }
 
 void InputConfig::writeToXML(pugi::xml_node& parent)
@@ -334,6 +385,8 @@ void InputConfig::writeToXML(pugi::xml_node& parent)
 		input.append_attribute("type") = inputTypeToString(iterator->second.type).c_str();
 		input.append_attribute("id").set_value(iterator->second.id);
 		input.append_attribute("value").set_value(iterator->second.value);
+		if (iterator->second.code != -1)
+			input.append_attribute("code").set_value(iterator->second.code);
 	}
 }
 

@@ -307,4 +307,4 @@ endif()
 
 include_directories(${COMMON_INCLUDE_DIRS})
 add_library(es-core STATIC ${CORE_SOURCES} ${CORE_HEADERS})
-target_link_libraries(es-core ${COMMON_LIBRARIES})
+target_link_libraries(es-core ${COMMON_LIBRARIES} ${CMAKE_DL_LIBS})

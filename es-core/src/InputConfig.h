@@ -43,6 +43,9 @@ public:
 	int id;
 	int value;
 	bool configured;
+	// Linux event code (BTN_* / ABS_*) of this input, -1 when unknown.
+	// Batocera's launcher reads it from es_input.cfg to set up in-game hotkeys (evmapy).
+	int code;
 
 	Input()
 	{
@@ -50,12 +53,16 @@ public:
 		configured = false;
 		id = -1;
 		value = -999;
+		code = -1;
 		type = TYPE_COUNT;
 	}
 
-	Input(int dev, InputType t, int i, int val, bool conf) : device(dev), type(t), id(i), value(val), configured(conf)
+	Input(int dev, InputType t, int i, int val, bool conf) : device(dev), type(t), id(i), value(val), configured(conf), code(-1)
 	{
 	}
+
+	// Asks Batocera's SDL for the event code, while the device is connected
+	void computeCode();
 
 	std::string getHatDir(int val)
 	{
@@ -141,6 +148,8 @@ public:
 
 	void loadFromXML(pugi::xml_node& root);
 	void writeToXML(pugi::xml_node& parent);
+	// Fills the event code of inputs loaded without one (configs saved by an ES without codes)
+	void computeMissingCodes();
 
 	bool isConfigured();
 
