@@ -12,6 +12,7 @@
 #include "LocaleES.h"
 #include "GameNameFormatter.h"
 #include "TextToSpeech.h"
+#include "utils/TimeUtil.h"
 
 BasicGameListView::BasicGameListView(Window* window, FolderData* root)
 	: ISimpleGameListView(window, root), mList(window)
@@ -21,6 +22,23 @@ BasicGameListView::BasicGameListView(Window* window, FolderData* root)
 	mList.setSize(mSize.x(), mSize.y() * 0.8f);
 	mList.setPosition(0, mSize.y() * 0.2f);
 	mList.setDefaultZIndex(20);
+
+	// the theme may ask for a short text at the right end of each row (<rightText>releasedate</rightText>)
+	mList.setRightTextProvider([](FileData* const& file, const std::string& field, const std::string& format) -> std::string
+		{
+			if (file == nullptr || file->getType() != GAME || field != "releasedate")
+				return "";
+
+			auto date = file->getMetadata(MetaDataId::ReleaseDate);
+			if (date.empty())
+				return "";
+
+			auto time = Utils::Time::stringToTime(date, "%Y%m%dT%H%M%S");
+			if (time <= 0)
+				return "";
+
+			return Utils::Time::timeToString(time, format.empty() ? "%d/%m/%Y" : format);
+		});
 
 	mList.setCursorChangedCallback([&](const CursorState& /*state*/) 
 		{

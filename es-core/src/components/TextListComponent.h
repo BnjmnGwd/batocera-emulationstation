@@ -25,6 +25,11 @@ struct TextListData
 	unsigned int colorId;
 	std::shared_ptr<TextCache> textCache;
 	std::shared_ptr<GuiComponent> itemTemplate;
+
+	// a short text at the right end of the row (the theme names the field, the owner of the list renders its value)
+	std::shared_ptr<TextCache> rightCache;
+	float rightWidth = 0;
+	bool rightBuilt = false;
 };
 
 template <typename T>
@@ -82,6 +87,9 @@ public:
 	};
 
 	std::string getThemeTypeName() override { return "textlist"; }
+
+	// theme : <rightText>releasedate</rightText> ; the provider turns (entry, field) into the text shown right aligned in the row
+	inline void setRightTextProvider(const std::function<std::string(const T&, const std::string&, const std::string&)>& fn) { mRightTextFn = fn; }
 
 	inline void setAlignment(Alignment align) { mAlignment = align; }
 
@@ -148,6 +156,10 @@ private:
 	float mHorizontalMargin;
 
 	std::function<void(CursorState state)> mCursorChangedCallback;
+	std::function<std::string(const T&, const std::string&, const std::string&)> mRightTextFn;
+	std::string mRightTextField;
+	std::shared_ptr<Font> mRightFont;
+	std::string mRightTextFormat;
 
 	std::shared_ptr<Font> mFont;
 	bool mUppercase;
@@ -355,6 +367,36 @@ void TextListComponent<T>::render(const Transform4x4f& parentTrans)
 			else
 				entry.data.textCache->setColor(color);
 
+			// the short text at the right end of the row ; the name is cut short of it
+			float rightReserve = 0;
+			if (mRightTextFn && !mRightTextField.empty())
+			{
+				// kept in a member : the font cache only holds fonts weakly, and the text caches need their font's texture
+				if (!mRightFont || mRightFont->getSize() != (int)(mFont->getSize() * 0.75f) || mRightFont->getPath() != mFont->getPath())
+				{
+					mRightFont = Font::get((int)(mFont->getSize() * 0.75f), mFont->getPath());
+					for (auto& e : mEntries)
+						e.data.rightBuilt = false;
+				}
+
+				if (!entry.data.rightBuilt)
+				{
+					entry.data.rightBuilt = true;
+					entry.data.rightCache.reset();
+					entry.data.rightWidth = 0;
+
+					std::string text = mRightTextFn(entry.object, mRightTextField, mRightTextFormat);
+					if (!text.empty())
+					{
+						entry.data.rightCache = std::shared_ptr<TextCache>(mRightFont->buildTextCache(text, 0, 0, 0x000000FF));
+						entry.data.rightWidth = entry.data.rightCache->metrics.size.x();
+					}
+				}
+
+				if (entry.data.rightCache)
+					rightReserve = entry.data.rightWidth + mHorizontalMargin;
+			}
+
 			Vector3f offset(0, y, 0);
 
 			if (mLineCount > 0) // Vertical center
@@ -422,7 +464,29 @@ void TextListComponent<T>::render(const Transform4x4f& parentTrans)
 					mSelectorColorGradientHorizontal);
 			}
 
+			if (rightReserve > 0)
+				Renderer::pushClipRect(Renderer::getScreenRect(trans, Vector2f(mSize.x() - rightReserve - mHorizontalMargin, mSize.y())));
+
 			font->renderTextCacheEx(entry.data.textCache.get(), drawTrans, mGlowSize, mGlowColor, mGlowOffset, getOpacity());
+
+			if (rightReserve > 0)
+			{
+				Renderer::popClipRect();
+
+				if (mCursor == i && mHasBonusSelectedColor)
+					entry.data.rightCache->setColor(mBonusSelectedColor);
+				else if (mHasBonusColor)
+					entry.data.rightCache->setColor(mBonusColor);
+				else
+					entry.data.rightCache->setColor(color);
+
+				Transform4x4f rightTrans = trans;
+				float ry = y;
+				if (mLineCount > 0)
+					ry += (int)((entrySize - entry.data.rightCache->metrics.size.y()) / 2);
+				rightTrans.translate(Vector3f(mSize.x() - mHorizontalMargin - entry.data.rightWidth, ry, 0));
+				mRightFont->renderTextCacheEx(entry.data.rightCache.get(), rightTrans, mGlowSize, mGlowColor, mGlowOffset, getOpacity());
+			}
 
 			// render currently selected item text again if
 			// marquee is scrolled far enough for it to repeat
@@ -752,6 +816,11 @@ void TextListComponent<T>::applyTheme(const std::shared_ptr<ThemeData>& theme, c
 
 		if (elem->has("glowOffset"))
 			mGlowOffset = elem->get<Vector2f>("glowOffset");
+
+		mRightTextField = elem->has("rightText") ? elem->get<std::string>("rightText") : "";
+		mRightTextFormat = elem->has("rightTextFormat") ? elem->get<std::string>("rightTextFormat") : "";
+		for (auto& e : mEntries)
+			e.data.rightBuilt = false;
 	}
 
 	setFont(Font::getFromTheme(elem, properties, mFont));

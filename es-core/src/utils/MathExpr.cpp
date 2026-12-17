@@ -107,6 +107,16 @@ namespace Utils
 														 return addStringQuotes(time <= 0 ? "" : Utils::Time::timeToString(time, Settings::ClockMode12() ? "%I:%M %p" : "%H:%M")); } },
 		{ { "expandseconds", 1 }, [](const Args& args) { auto seconds = Utils::String::toInteger(removeStringQuotes(args[0])); 
 														 return addStringQuotes(seconds == 0 ? "" : Utils::Time::secondsToString(seconds)); } },
+		// "1-4" -> "1p - 4p", "2" -> "2p"
+		{ { "playerlabel", 1 },   [](const Args& args) { auto text = Utils::String::trim(removeStringQuotes(args[0]));
+														 std::string ret;
+														 for (auto part : Utils::String::split(text, '-', true))
+														 {
+															 part = Utils::String::trim(part);
+															 if (part.empty()) continue;
+															 ret += std::string(ret.empty() ? "" : " - ") + part + "p";
+														 }
+														 return addStringQuotes(ret); } },
 		// "2 h 3 m", "45 m", "30 s" : the short form of expandseconds, minutes written m
 		{ { "shortseconds", 1 },  [](const Args& args) { auto seconds = Utils::String::toInteger(removeStringQuotes(args[0]));
 														 if (seconds <= 0) return addStringQuotes("");

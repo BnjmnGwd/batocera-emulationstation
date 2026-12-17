@@ -319,6 +319,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "fontSize", FLOAT },
 		{ "scrollSound", PATH },
 		{ "alignment", STRING },					// left, center, right
+		{ "rightText", STRING },
+		{ "rightTextFormat", STRING },
 		{ "horizontalMargin", FLOAT },
 		{ "forceUppercase", BOOLEAN },
 		{ "lineSpacing", FLOAT },
