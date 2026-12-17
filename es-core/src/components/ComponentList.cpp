@@ -1,4 +1,5 @@
 #include "components/ComponentList.h"
+#include "components/MultiLineMenuEntry.h"
 #include "LocaleES.h"
 #include "TextToSpeech.h"
 
@@ -425,7 +426,7 @@ void ComponentList::render(const Transform4x4f& parentTrans)
 			if (selectedScale != 1.0f && i < mRowMagnify.size() && mRowMagnify[i] > 0.001f && !entry.data.group)
 			{
 				for (auto& element : entry.data.elements)
-					if (element.component->isKindOf<TextComponent>() && (!magnified || element.component->getPosition().x() < magnified->getPosition().x()))
+					if ((element.component->isKindOf<TextComponent>() || element.component->isKindOf<MultiLineMenuEntry>()) && (!magnified || element.component->getPosition().x() < magnified->getPosition().x()))
 						magnified = element.component.get();
 			}
 

@@ -73,7 +73,9 @@ public:
 	void setColorShift(unsigned int color);
 	void setColorShiftEnd(unsigned int color);
 	void setColorGradientHorizontal(bool horizontal);
-	virtual void setColor(unsigned int color) { setColorShift(color); }
+	virtual void setColor(unsigned int color) { if (!mKeepColors) setColorShift(color); }
+	// a picture that must show its own colours : a menu list does not tint it with the row's text colour
+	void setKeepColors(bool keep) { mKeepColors = keep; }
 
 	void setFlipX(bool flip); // Mirror on the X axis.
 	void setFlipY(bool flip); // Mirror on the Y axis.
@@ -157,6 +159,7 @@ private:
 	void fadeIn(bool textureLoaded);
 
 	unsigned int mColorShift;
+	bool mKeepColors = false;
 	unsigned int mColorShiftEnd;
 	bool mColorGradientHorizontal;
 

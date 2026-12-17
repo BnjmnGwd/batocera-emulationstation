@@ -50,7 +50,7 @@ static unsigned int withAlpha(unsigned int color, float alpha)
 
 static void drawGlassDisc(float cx, float cy, float radius, unsigned int top, unsigned int bottom)
 {
-	const int segments = 72;
+	const int segments = 180;
 	std::vector<Renderer::Vertex> v(segments + 2);
 	v[0] = Renderer::Vertex(Vector2f(cx, cy), Vector2f::Zero(), Renderer::convertColor(mixColor(top, bottom, 0.5f)));
 	for (int i = 0; i <= segments; i++)
@@ -66,7 +66,7 @@ static void drawGlassDisc(float cx, float cy, float radius, unsigned int top, un
 // A ring between two radii, colors given for its inner and outer edge
 static void drawGlassRing(float cx, float cy, float r0, float r1, unsigned int top0, unsigned int bottom0, unsigned int top1, unsigned int bottom1)
 {
-	const int segments = 72;
+	const int segments = 180;
 	std::vector<Renderer::Vertex> v((segments + 1) * 2);
 	for (int i = 0; i <= segments; i++)
 	{
@@ -98,8 +98,8 @@ public:
 		mSideSize = Math::round(mMainSize * 0.74f);
 		mEdge = Math::max(1.0f, Math::round(Renderer::getScreenHeight() / 720.0f * 1.5f));
 
-		auto mainFont = Font::get((int)(mMainSize * 0.34f), theme->Text.font->getPath());
-		auto sideFont = Font::get((int)(mSideSize * 0.36f), theme->Text.font->getPath());
+		auto mainFont = Font::get((int)(mMainSize * 0.38f), theme->Text.font->getPath());
+		auto sideFont = Font::get((int)(mSideSize * 0.40f), theme->Text.font->getPath());
 
 		const char* glyphs[] = { ICON_PREVIOUS, ICON_PLAY, ICON_NEXT };
 		for (int i = 0; i < 3; i++)
@@ -592,6 +592,7 @@ void GuiMusicPlayer::showPlaylistList(const std::vector<MusicPlaylist>& playlist
 			auto image = std::make_shared<ImageComponent>(mWindow);
 			image->setImage(cover);
 			image->setResize(coverSize, coverSize);
+			image->setKeepColors(true);	// the list tints its icons with the row's text colour : a cover keeps its own
 			row.addElement(image, false);
 		}
 		else
@@ -862,7 +863,7 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 	mDuration->setSize(coverSize / 2.0f, timeFont->getHeight());
 	y += timeFont->getHeight() * 0.8f;
 
-	mControls = std::make_shared<MusicControlsRow>(window, [] { NowPlaying::previous(); }, [] { NowPlaying::togglePause(); }, [] { NowPlaying::next(); }, sh * 0.085f);
+	mControls = std::make_shared<MusicControlsRow>(window, [] { NowPlaying::previous(); }, [] { NowPlaying::togglePause(); }, [] { NowPlaying::next(); }, sh * 0.105f);
 	mControls->setColor(0xFFFFFFFF);
 	mControls->setPosition(Math::round((sw - mControls->getSize().x()) / 2.0f), Math::round(y));
 	mControls->onFocusGained();
@@ -875,7 +876,7 @@ GuiAlbumArt::GuiAlbumArt(Window* window) : GuiComponent(window), mCheckTime(0), 
 
 	// centre the whole stack vertically : as much room above the clock's digits as below the play button
 	float top = mClock->getPosition().y() + clockFont->getHeight() * 0.18f;
-	float bottom = mControls->getPosition().y() + mControls->getSize().y() / 2.0f + sh * 0.085f / 2.0f;
+	float bottom = mControls->getPosition().y() + mControls->getSize().y() / 2.0f + sh * 0.105f / 2.0f;
 	float shift = Math::round((sh - (bottom - top)) / 2.0f - top - sh * 0.005f);	// the last term: measured, the glow under the buttons counts as room
 
 	for (auto comp : std::vector<GuiComponent*> { mClock.get(), mCover.get(), mNote.get(), mTitle.get(), mArtist.get(), mPosition.get(), mDuration.get(), mControls.get() })
