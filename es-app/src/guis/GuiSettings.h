@@ -129,12 +129,16 @@ public:
 
 	void clearSaveFuncs() { mSaveFuncs.clear(); }
 
+	// the caller places the menu (a side panel) : it is not re-centred when its rows change
+	void setPositionLocked(bool locked) { mPositionLocked = locked; }
+
 protected:		
 	virtual void OnTabChanged(int newIndex) { };
 
 	MenuComponent mMenu;
 
 private:
+	bool mPositionLocked = false;
 	float mMenuHeight = 0;	// last height the menu was centred for
 	bool mDoSave = true;
 

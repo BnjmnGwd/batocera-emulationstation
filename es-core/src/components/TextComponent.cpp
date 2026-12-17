@@ -113,6 +113,13 @@ void TextComponent::setText(const std::string& text)
 	if (mText == text)
 		return;
 
+	// the text on screen fades out while the new one fades in
+	if (mChangeDuration > 0 && mShowing && mTextCache != nullptr && !mText.empty() && !text.empty())
+	{
+		mOldTextCache = mTextCache;
+		mChangeTime = 0;
+	}
+
 	mText = text;
 	mMarqueeOffset = 0;
 	mMarqueeOffset2 = 0;
@@ -267,7 +274,38 @@ void TextComponent::render(const Transform4x4f& parentTrans)
 		}
 	}
 		
-	mFont->renderTextCacheEx(mTextCache.get(), trans, mGlowSize, mGlowColor, mGlowOffset, getOpacity());
+	if (mChangeTime >= 0 && mChangeDuration > 0)
+	{
+		// the old text rises and fades out, the new one comes up from below
+		float p = Math::min(1.0f, (float)mChangeTime / (float)mChangeDuration);
+		float e = 1.0f - (1.0f - p) * (1.0f - p) * (1.0f - p);
+		float rise = mFont->getHeight() * 0.4f;
+
+		// ( the glyph colours carry the alpha : the opacity argument only fades the glow )
+		auto fade = [this](TextCache* cache, float alpha)
+		{
+			unsigned int c = (mColor & 0xFFFFFF00) | (unsigned char)((mColor & 0xFF) * (getOpacity() / 255.0) * alpha);
+			if (mHasBonusColor) cache->setColors(c, mBonusColor); else cache->setColor(c);
+		};
+
+		float outAlpha = Math::max(0.0f, 1.0f - p * 2.5f);
+		float inAlpha = Math::max(0.0f, (p - 0.25f) / 0.75f);
+
+		if (mOldTextCache != nullptr && outAlpha > 0)
+		{
+			fade(mOldTextCache.get(), outAlpha);
+			Transform4x4f oldTrans = trans;
+			oldTrans.translate(Vector3f(0, -rise * e, 0));
+			mFont->renderTextCacheEx(mOldTextCache.get(), oldTrans, mGlowSize, mGlowColor, mGlowOffset, (unsigned char)(getOpacity() * outAlpha));
+		}
+
+		fade(mTextCache.get(), inAlpha);
+		Transform4x4f newTrans = trans;
+		newTrans.translate(Vector3f(0, rise * (1.0f - e), 0));
+		mFont->renderTextCacheEx(mTextCache.get(), newTrans, mGlowSize, mGlowColor, mGlowOffset, (unsigned char)(getOpacity() * inAlpha));
+	}
+	else
+		mFont->renderTextCacheEx(mTextCache.get(), trans, mGlowSize, mGlowColor, mGlowOffset, getOpacity());
 
 	// render currently selected item text again if
 	// marquee is scrolled far enough for it to repeat
@@ -422,6 +460,17 @@ void TextComponent::buildTextCache()
 void TextComponent::update(int deltaTime)
 {
 	GuiComponent::update(deltaTime);
+
+	if (mChangeTime >= 0)
+	{
+		mChangeTime += deltaTime;
+		if (mChangeTime >= mChangeDuration || !mShowing)
+		{
+			mChangeTime = -1;
+			mOldTextCache = nullptr;
+			onColorChanged();
+		}
+	}
 
 	if (!mShowing)
 	{
@@ -618,6 +667,13 @@ void TextComponent::applyTheme(const std::shared_ptr<ThemeData>& theme, const st
 			else
 				LOG(LogError) << "Unknown text alignment string: " << str;
 		}
+	}
+
+	mChangeDuration = elem->has("changeAnimation") ? (int) elem->get<float>("changeAnimation") : 0;
+	if (mChangeDuration <= 0)
+	{
+		mChangeTime = -1;
+		mOldTextCache = nullptr;
 	}
 
 	if (properties & TEXT)

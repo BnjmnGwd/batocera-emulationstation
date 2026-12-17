@@ -969,11 +969,15 @@ void SystemView::showNavigationBar(const std::string& title, const std::function
 	float w = Math::min(Renderer::getScreenWidth() * 0.5, ThemeData::getMenuTheme()->Text.font->sizeText("S").x() * 31.0f);
 	w = Math::max(w, Renderer::getScreenWidth() / 3.0f);
 
-	gs->getMenu().setSize(w, Renderer::getScreenHeight());
+	// a panel on the left of the screen, with the same air around it as the home screen's glass
+	// ( the menu's background art reaches beyond the menu itself : about 0.044 of the screen height )
+	const float margin = Renderer::getScreenHeight() * 0.0625f;
+	gs->setPositionLocked(true);
+	gs->getMenu().setSize(w, Renderer::getScreenHeight() - margin * 2.0f);
 
 	gs->getMenu().animateTo(
-		Vector2f(-w, 0),
-		Vector2f(0, 0), AnimateFlags::OPACITY | AnimateFlags::POSITION);
+		Vector2f(-w, margin),
+		Vector2f(margin, margin), AnimateFlags::OPACITY | AnimateFlags::POSITION);
 
 	mWindow->pushGui(gs);
 }

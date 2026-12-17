@@ -61,6 +61,10 @@ void GuiSettings::update(int deltaTime)
 {
 	GuiComponent::update(deltaTime);
 
+	// a menu the caller placed itself (side panels) is never re-centred
+	if (mPositionLocked)
+		return;
+
 	auto theme = ThemeData::getMenuTheme();
 	if (theme->Layout.maxHeight <= 0 || Renderer::ScreenSettings::fullScreenMenus())
 		return;
@@ -75,7 +79,10 @@ void GuiSettings::update(int deltaTime)
 	float y = theme->menuTop(height);
 	if (mMenu.isAnimationPlaying(0))
 	{
+		// animateTo remembers the opacity and scale it finds : a cut-off fade-in would become the final look
 		mMenu.cancelAnimation(0);
+		mMenu.setOpacity(255);
+		mMenu.setScale(1.0f);
 		mMenu.animateTo(Vector2f(x, Renderer::getScreenHeight() * 0.5), Vector2f(x, y));
 	}
 	else

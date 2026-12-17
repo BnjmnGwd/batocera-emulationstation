@@ -284,6 +284,7 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "autoScroll", STRING },				// horizontal, vertical, none
 		{ "autoScrollDelay", FLOAT },
 		{ "autoScrollSpeed", FLOAT },
+		{ "changeAnimation", FLOAT },		// ms : when the text changes, the new text fades in while the old one fades out
 
 		{ "padding", NORMALIZED_RECT },
 		{ "onclick", STRING },

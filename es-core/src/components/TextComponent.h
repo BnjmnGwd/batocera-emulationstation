@@ -109,6 +109,9 @@ private:
 	bool mUppercase;
 	
 	std::shared_ptr<TextCache> mTextCache;
+	std::shared_ptr<TextCache> mOldTextCache;	// the text being replaced, while the change animation plays
+	int mChangeDuration = 0;					// ms, 0 = the text changes at once
+	int mChangeTime = -1;						// -1 = no change animation playing
 	Alignment mHorizontalAlignment;
 	Alignment mVerticalAlignment;
 	float mLineSpacing;
