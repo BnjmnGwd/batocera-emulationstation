@@ -99,6 +99,8 @@ public:
 
 	MenuComponent& getMenu() { return mMenu; }
 
+	void update(int deltaTime) override;
+
 	inline void onFinalize(const std::function<void()>& func) { mOnFinalizeFunc = func; };
 
 	bool getVariable(const std::string name) 
@@ -133,6 +135,7 @@ protected:
 	MenuComponent mMenu;
 
 private:
+	float mMenuHeight = 0;	// last height the menu was centred for
 	bool mDoSave = true;
 
 	std::vector< std::function<void()> > mSaveFuncs;

@@ -104,6 +104,11 @@ public:
 	std::string		getTag() const { return mTag; };
 	void			setTag(const std::string& value) { mTag = value; };
 
+	// A pinned child (theme extra named "pinned...") does not move or fade with its view during a view transition : it is drawn once by the ViewController, in place
+	bool			isPinned() const { return mPinned; }
+	void			setPinned(bool value) { mPinned = value; }
+	void			renderPinned(const Transform4x4f& parentTrans) const;
+
 	virtual unsigned char getOpacity() const;
 	virtual void	setOpacity(unsigned char opacity);
 
@@ -284,9 +289,11 @@ protected:
 public:
 	const static unsigned char MAX_ANIMATIONS = 4;
 	static bool isLaunchTransitionRunning;
+	static bool sPinnedActive;	// set by the ViewController while it draws the views : pinned children are then drawn by renderPinned()
 
 private:
 	std::string		mTag;
+	bool			mPinned = false;
 	std::string		mClickAction;
 	bool			mMousePressed;
 	

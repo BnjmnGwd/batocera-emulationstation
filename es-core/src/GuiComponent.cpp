@@ -16,6 +16,7 @@
 #include "BindingManager.h"
 
 bool GuiComponent::isLaunchTransitionRunning = false;
+bool GuiComponent::sPinnedActive = false;
 
 GuiComponent::GuiComponent(Window* window) : mWindow(window), mParent(NULL), mOpacity(255), mAmbientOpacity(255),
 	mPosition(Vector3f::Zero()), mOrigin(Vector2f::Zero()), mRotationOrigin(0.5, 0.5), mScaleOrigin(0.5f, 0.5f), mSourceBounds(Vector4f::Zero()),
@@ -127,8 +128,15 @@ void GuiComponent::render(const Transform4x4f& parentTrans)
 void GuiComponent::renderChildren(const Transform4x4f& transform) const
 {
 	for (auto child : mChildren)
-		if (child->mVisible)
+		if (child->mVisible && !(sPinnedActive && child->mPinned))
 			TRYCATCH("GuiComponent::renderChildren", child->render(transform));
+}
+
+void GuiComponent::renderPinned(const Transform4x4f& parentTrans) const
+{
+	for (auto child : mChildren)
+		if (child->mVisible && child->mPinned)
+			TRYCATCH("GuiComponent::renderPinned", child->render(parentTrans));
 }
 
 Vector3f GuiComponent::getPosition() const
