@@ -31,7 +31,7 @@
 #include <unordered_set>
 
 std::set<std::string> ThemeData::sSupportedItemTemplate { "imagegrid", "carousel", "gamecarousel", "textlist" };
-std::set<std::string> ThemeData::sSupportedViews        { "system", "basic", "detailed", "grid", "video", "gamecarousel", "menu", "menu_sunrise", "menu_day", "menu_dusk", "menu_night", "screen", "splash"
+std::set<std::string> ThemeData::sSupportedViews        { "system", "basic", "detailed", "grid", "video", "gamecarousel", "menu", "menu_sunrise", "menu_day", "menu_dusk", "menu_night", "basic_sunrise", "basic_day", "basic_dusk", "basic_night", "detailed_sunrise", "detailed_day", "detailed_dusk", "detailed_night", "screen", "splash"
 #ifdef BATOCERA
 	, "controlcenter"
 #endif

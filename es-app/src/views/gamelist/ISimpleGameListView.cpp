@@ -205,6 +205,7 @@ void ISimpleGameListView::update(const int deltaTime)
 		{
 			mTimeScene = scene;
 			updateThemeExtrasBindings();
+			onSceneChanged();
 		}
 	}
 
