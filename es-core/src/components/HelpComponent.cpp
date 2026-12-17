@@ -8,6 +8,7 @@
 #include "Log.h"
 #include "Settings.h"
 #include "InputConfig.h"
+#include "ThemeData.h"
 #include "LocaleES.h"
 
 // space between [icon] and [text] (px)
@@ -79,7 +80,9 @@ void HelpComponent::updateGrid()
 
 	int maxWidth = Renderer::getScreenWidth() - ENTRY_SPACING;
 	
-	if (Settings::DrawClock())
+	if (mStyle.maxWidth > 0)
+		maxWidth = (int) mStyle.maxWidth;
+	else if (Settings::DrawClock())
 	{
 		std::string clockBuf;
 		if (Settings::ClockMode12())
@@ -106,7 +109,7 @@ void HelpComponent::updateGrid()
 		icon->setColorShift(mStyle.iconColor);
 		icon->setResize(0, height);		
 
-		std::string text = Utils::String::toUpper(it->second);
+		std::string text = mStyle.uppercase ? Utils::String::toUpper(it->second) : ThemeData::getMenuTheme()->menuCase(Utils::String::toUpper(it->second));
 		
 		if (is43screen)
 		{

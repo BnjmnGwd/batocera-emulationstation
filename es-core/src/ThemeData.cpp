@@ -504,6 +504,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "visible", BOOLEAN },
 		{ "zIndex", FLOAT } } },
 	{ "helpsystem", {
+		{ "maxWidth", FLOAT },			// widest the prompts may get, fraction of the screen width
+		{ "uppercase", BOOLEAN },
 		{ "pos", NORMALIZED_PAIR },
 		{ "origin", NORMALIZED_PAIR },
 		{ "textColor", COLOR },
