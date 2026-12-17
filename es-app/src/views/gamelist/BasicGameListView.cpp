@@ -54,7 +54,13 @@ void BasicGameListView::onSceneChanged()
 	if (mTheme == nullptr)
 		return;
 
-	mList.applyColors(mTheme, std::string(getName()) + "_" + TimeOfDay::current(), "gamelist");
+	// a custom view (library ...) takes the ink of the view it is built on
+	std::string viewName = getName();
+	std::string baseType = mTheme->getCustomViewBaseType(viewName);
+	if (!baseType.empty())
+		viewName = baseType;
+
+	mList.applyColors(mTheme, viewName + "_" + TimeOfDay::current(), "gamelist");
 }
 
 void BasicGameListView::onFileChanged(FileData* file, FileChangeType change)

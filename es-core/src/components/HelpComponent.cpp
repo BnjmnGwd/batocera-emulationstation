@@ -97,7 +97,7 @@ void HelpComponent::updateGrid()
 	bool is43screen = Renderer::getScreenProportion() < 1.4;
 
 	float width = 0;
-	const float height = Math::round(font->getLetterHeight() * 1.25f);
+	const float height = Math::round(font->getLetterHeight() * 1.25f * mStyle.iconScale);
 	for (auto it = mPrompts.cbegin(); it != mPrompts.cend(); it++)
 	{
 		auto icon = std::make_shared<ImageComponent>(mWindow, false);

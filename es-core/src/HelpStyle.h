@@ -17,6 +17,7 @@ struct HelpStyle
 	unsigned int iconColor;
 	unsigned int textColor;
 	float maxWidth = 0;			// widest the prompts may get, in pixels (0 = the screen minus the clock)
+	float iconScale = 1;		// button icon height relative to the label's letters
 	bool uppercase = true;		// false: labels come in sentence case
 
 	unsigned int glowColor;
