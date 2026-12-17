@@ -167,8 +167,17 @@ void MusicService::stop()
 	mRetry.clear();
 }
 
+// The service is a daemon batocera starts at boot when it is enabled. Spotify is only enabled when
+// it gets picked in the menu or linked, and a package install or removal can leave it off : when
+// the selected service still doesn't answer a few seconds after ES started using it, turn it on
+// and start it, so the music is there after a boot without opening a menu first.
+static const int SERVICE_START_GRACE_MS = 8000;
+
 void MusicService::run()
 {
+	auto since = std::chrono::steady_clock::now();
+	bool checkedService = false;
+
 	while (mRunning)
 	{
 		Command command;
@@ -205,6 +214,28 @@ void MusicService::run()
 		}
 
 		updateStatus();
+
+		if (!checkedService)
+		{
+			bool reachable;
+			{
+				std::unique_lock<std::mutex> lock(mMutex);
+				reachable = mReachable;
+			}
+
+			if (reachable)
+				checkedService = true;
+			else if (std::chrono::steady_clock::now() - since > std::chrono::milliseconds(SERVICE_START_GRACE_MS))
+			{
+				checkedService = true;
+				if (isInstalled())
+				{
+					// both are harmless when the daemon is already coming up
+					runScript("batocera-services enable " + getId());
+					runScript("batocera-services start " + getId());
+				}
+			}
+		}
 
 		{
 			std::unique_lock<std::mutex> lock(mMutex);
