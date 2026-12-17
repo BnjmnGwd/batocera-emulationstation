@@ -1006,6 +1006,9 @@ void SystemView::update(int deltaTime)
 
 		auto items = getRowItems();
 		bool hasBar = std::find(items.cbegin(), items.cend(), ROW_NOWPLAYING) != items.cend();
+		if (hasBar)
+			NowPlaying::barInTheme = true;
+
 		NowPlaying::barShown = hasBar && isShowing() && !mDisable && !mScreensaverActive;
 
 		// e.g. the theme hides the bar when the music stops

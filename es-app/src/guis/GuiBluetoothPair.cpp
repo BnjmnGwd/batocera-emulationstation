@@ -29,7 +29,7 @@ GuiBluetoothPair::GuiBluetoothPair(Window* window)
 	}
 	else
 	{
-		setPosition((Renderer::getScreenWidth() - getSize().x()) / 2, Renderer::getScreenHeight() * 0.15f);
+		setPosition((Renderer::getScreenWidth() - getSize().x()) / 2, ThemeData::getMenuTheme()->menuTop(getSize().y()));
 		setSize(getSize().x(), Renderer::getScreenHeight() * 0.60f);
 	}
 

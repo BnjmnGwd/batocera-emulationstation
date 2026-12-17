@@ -16,6 +16,8 @@ struct HelpStyle
 	Vector2f origin;
 	unsigned int iconColor;
 	unsigned int textColor;
+	float maxWidth = 0;			// widest the prompts may get, in pixels (0 = the screen minus the clock)
+	bool uppercase = true;		// false: labels come in sentence case
 
 	unsigned int glowColor;
 	unsigned int glowSize;

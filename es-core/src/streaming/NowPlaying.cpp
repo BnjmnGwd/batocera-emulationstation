@@ -6,6 +6,7 @@
 
 bool NowPlaying::focused = false;
 bool NowPlaying::barShown = false;
+bool NowPlaying::barInTheme = false;
 
 NowPlaying NowPlaying::get()
 {

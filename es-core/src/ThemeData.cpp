@@ -504,6 +504,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "visible", BOOLEAN },
 		{ "zIndex", FLOAT } } },
 	{ "helpsystem", {
+		{ "maxWidth", FLOAT },			// widest the prompts may get, fraction of the screen width
+		{ "uppercase", BOOLEAN },
 		{ "pos", NORMALIZED_PAIR },
 		{ "origin", NORMALIZED_PAIR },
 		{ "textColor", COLOR },
@@ -627,6 +629,7 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "selectedColor", COLOR },
 		{ "selectorImage", PATH },				// rounded 9-patch drawn behind the selected row
 		{ "selectorCornerSize", NORMALIZED_PAIR },
+		{ "selectedScale", FLOAT },				// the highlighted row's label grows by this factor (1 = no change)
 		{ "selectorInset", FLOAT },				// horizontal/vertical inset of the selector, fraction of screen height
 		{ "iconScale", FLOAT },
 		{ "iconGap", FLOAT },
@@ -650,6 +653,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 	{ "menuBackground", {
 		{ "path", PATH },
 		{ "fadePath", PATH },
+		{ "menuPath", PATH },
+		{ "menuCornerSize", NORMALIZED_PAIR },
 		{ "color", COLOR },
 		{ "centerColor", COLOR },
 		{ "cornerSize", NORMALIZED_PAIR },
@@ -659,6 +664,7 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
 		{ "scrollbarAlignment", STRING },		// left, right, outer left, outer right
 		{ "width", FLOAT },						// menu width, fraction of screen width (0 = default)
 		{ "maxHeight", FLOAT },
+		{ "designHeight", FLOAT },					// screen height the artwork was drawn for: 9-patch corners scale with the screen
 		{ "contentPadding", FLOAT } } },		// inner padding between panel edge and content, fraction of screen height				// menu max height, fraction of screen height
 	{ "menuIcons", { 		
 		{ "iconSystem", PATH },
@@ -2507,6 +2513,12 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 		if (elem->has("path") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("path")))
 			Background.path = elem->get<std::string>("path");
 
+		if (elem->has("menuPath") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("menuPath")))
+			Background.menuPath = elem->get<std::string>("menuPath");
+
+		if (elem->has("menuCornerSize"))
+			Background.menuCornerSize = elem->get<Vector2f>("menuCornerSize");
+
 		if (elem->has("fadePath") && ResourceManager::getInstance()->fileExists(elem->get<std::string>("fadePath")))
 			Background.fadePath = elem->get<std::string>("fadePath");
 
@@ -2544,6 +2556,8 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Layout.maxHeight = elem->get<float>("maxHeight");
 		if (elem->has("contentPadding"))
 			Layout.contentPadding = elem->get<float>("contentPadding");
+		if (elem->has("designHeight"))
+			Layout.designHeight = elem->get<float>("designHeight");
 
 		ThemeData::parseCustomShader(elem, &Background.shader, "fadeShader");
 		ThemeData::parseCustomShader(elem, &Background.menuShader, "menuShader");
@@ -2632,6 +2646,8 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 			Layout.selectorImage = elem->get<std::string>("selectorImage");
 		if (elem->has("selectorCornerSize"))
 			Layout.selectorCorner = elem->get<Vector2f>("selectorCornerSize");
+		if (elem->has("selectedScale"))
+			Layout.selectedScale = elem->get<float>("selectedScale");
 		if (elem->has("selectorInset"))
 			Layout.selectorInset = elem->get<float>("selectorInset");
 		if (elem->has("iconScale"))
@@ -2727,6 +2743,22 @@ ThemeData::ThemeMenu::ThemeMenu(ThemeData* theme)
 	std::string auto_lang = ":/auto_" + language + ".svg";
 	if(ResourceManager::getInstance()->fileExists(auto_lang))
 	  Icons.onoffauto = auto_lang;
+}
+
+float ThemeData::ThemeMenu::patchScale() const
+{
+	if (Layout.designHeight <= 0)
+		return 1.0f;
+
+	return Renderer::getScreenHeight() / Layout.designHeight;
+}
+
+float ThemeData::ThemeMenu::menuTop(float height) const
+{
+	if (Layout.maxHeight > 0)
+		return Math::max(0.0f, (Renderer::getScreenHeight() - height) / 2.0f);
+
+	return Renderer::getScreenHeight() * 0.15f;
 }
 
 std::string ThemeData::ThemeMenu::menuCase(const std::string& text) const

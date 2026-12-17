@@ -146,6 +146,9 @@ struct MenuBackground
 
 	Renderer::ShaderInfo shader;
 	Renderer::ShaderInfo menuShader;
+
+	std::string		menuPath;			// artwork of the big menu panels only (path then serves the popups and dialogs)
+	Vector2f		menuCornerSize;
 };
 
 struct MenuGroupElement
@@ -208,6 +211,8 @@ public:
 			float iconScale = 1.25f;			// menu row icon height relative to the text height
 			float iconGap = 0;				// space between row icon and text, fraction of screen height (0 = default)
 			float rowInset = 0;				// space between the selector edge and the row content, fraction of screen height
+			float designHeight = 0;			// menu artwork is drawn for this screen height (0 = 1:1 pixels)
+			float selectedScale = 1;			// the highlighted row's label grows by this factor
 			float contentPadding = 0;		// space between the panel edge and its content, fraction of screen height
 			std::string selectorImage;
 			Vector2f selectorCorner{ 24, 24 };
@@ -217,6 +222,12 @@ public:
 		MenuLayout Layout;
 
 		std::string menuCase(const std::string& text) const;
+
+		// scale of 9-patch corners for artwork drawn at Layout.designHeight
+		float patchScale() const;
+
+		// top edge of a menu of the given height: below the usual 15% line, or centred when the theme sizes the menu itself
+		float menuTop(float height) const;
 
 		std::string Scene;				// time-of-day scene this menu theme was built for
 

@@ -41,6 +41,7 @@ public:
 
 	const Vector2f& getCornerSize() const;
 	void setCornerSize(float sizeX, float sizeY);
+	inline void setDrawScale(float scale) { if (mDrawScale != scale) { mDrawScale = scale; buildVertices(); } }
 	inline void setCornerSize(const Vector2f& size) { setCornerSize(size.x(), size.y()); }
 
 	void onOpacityChanged() override;
@@ -67,6 +68,7 @@ private:
 
 	std::string mPath;
 	Vector2f mCornerSize;
+	float mDrawScale = 1.0f;		// corners are drawn at this multiple of their size in the image (hi-res artwork)
 	unsigned int mEdgeColor;
 	unsigned int mCenterColor;
 	std::shared_ptr<TextureResource> mTexture;

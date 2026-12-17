@@ -47,6 +47,9 @@ struct NowPlaying
 
 	// A now playing bar is on screen : the song title popups would only repeat it
 	static bool barShown;
+
+	// The theme has a now playing bar at all (even when it is not on screen right now)
+	static bool barInTheme;
 };
 
 #endif

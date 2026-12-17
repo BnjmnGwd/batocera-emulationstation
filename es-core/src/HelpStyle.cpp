@@ -31,6 +31,12 @@ void HelpStyle::applyTheme(const std::shared_ptr<ThemeData>& theme, const std::s
 		if (elem->has("textColor"))
 			textColor = elem->get<unsigned int>("textColor");
 
+		if (elem->has("maxWidth"))
+			maxWidth = elem->get<float>("maxWidth") * (float)Renderer::getScreenWidth();
+
+		if (elem->has("uppercase"))
+			uppercase = elem->get<bool>("uppercase");
+
 		if (elem->has("iconColor"))
 			iconColor = elem->get<unsigned int>("iconColor");
 

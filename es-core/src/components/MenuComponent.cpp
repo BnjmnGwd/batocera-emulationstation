@@ -38,11 +38,16 @@ MenuComponent::MenuComponent(Window* window,
 
 	mGrid.setZIndex(10);
 
-	mBackground.setImagePath(theme->Background.path, false);
+	// a theme can give the big panels their own artwork (already frosted, no live blur) and keep
+	// "path" for the small popups and dialogs
+	const bool ownArt = !theme->Background.menuPath.empty();
+	mBackground.setImagePath(ownArt ? theme->Background.menuPath : theme->Background.path, false);
 	mBackground.setEdgeColor(theme->Background.color);
 	mBackground.setCenterColor(theme->Background.centerColor);
-	mBackground.setCornerSize(theme->Background.cornerSize);
-	mBackground.setPostProcessShader(theme->Background.menuShader);
+	mBackground.setDrawScale(ownArt ? theme->patchScale() : 1.0f);
+	mBackground.setCornerSize(ownArt ? theme->Background.menuCornerSize : theme->Background.cornerSize);
+	if (!ownArt)
+		mBackground.setPostProcessShader(theme->Background.menuShader);
 	mBackground.setZIndex(2);
 
 	// set up title
@@ -445,7 +450,9 @@ void MenuComponent::onSizeChanged()
 
 	// update grid row/col sizes
 	mGrid.setRowHeight(0, TITLE_HEIGHT, false);
-	mGrid.setRowHeight(3, getButtonGridHeight(), false);
+	// the gap under the list belongs to the button row, so the list shows whole rows only
+	const float bottomGap = ThemeData::getMenuTheme()->Layout.rowPadding * Renderer::getScreenHeight() * 2.5f;
+	mGrid.setRowHeight(3, getButtonGridHeight() + bottomGap, false);
 
 	if (mTabs == nullptr || mTabs->size() == 0)
 		mGrid.setRowHeight(1, 0.00001f);

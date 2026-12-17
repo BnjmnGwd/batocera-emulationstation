@@ -156,6 +156,7 @@ private:
 	Vector2i  mPressedPoint;
 	bool	  mIsDragging;
 	bool	  mReadOnly;
+	std::vector<float> mRowMagnify;		// 0..1 per row: how far the label of a row is grown (eases in on the highlighted row)
 };
 
 #endif // ES_CORE_COMPONENTS_COMPONENT_LIST_H
