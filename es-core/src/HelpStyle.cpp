@@ -1,6 +1,7 @@
 #include "HelpStyle.h"
 
 #include "resources/Font.h"
+#include "TimeOfDay.h"
 
 HelpStyle::HelpStyle()
 {
@@ -89,5 +90,16 @@ void HelpStyle::applyTheme(const std::shared_ptr<ThemeData>& theme, const std::s
 
 		if (elem->has("iconF1"))
 			iconMap["F1"] = elem->get<std::string>("iconF1");
+	}
+
+	// the ink follows the time-of-day scene : a menu_<scene> view may set the colours of the prompts (pale glass needs dark ink)
+	auto scene = theme->getElement("menu_" + TimeOfDay::current(), "help", "helpsystem");
+	if (scene)
+	{
+		if (scene->has("textColor"))
+			textColor = scene->get<unsigned int>("textColor");
+
+		if (scene->has("iconColor"))
+			iconColor = scene->get<unsigned int>("iconColor");
 	}
 }

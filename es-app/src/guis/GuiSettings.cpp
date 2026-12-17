@@ -52,6 +52,34 @@ GuiSettings::GuiSettings(Window* window,
 		else
 			mMenu.setPosition((mSize.x() - mMenu.getSize().x()) / 2, ThemeData::getMenuTheme()->menuTop(mMenu.getSize().y()));
 	}	
+
+	mMenuHeight = mMenu.getSize().y();
+}
+
+// The rows are usually added after the constructor : a theme that centres its menus needs the position again when the menu has grown
+void GuiSettings::update(int deltaTime)
+{
+	GuiComponent::update(deltaTime);
+
+	auto theme = ThemeData::getMenuTheme();
+	if (theme->Layout.maxHeight <= 0 || Renderer::ScreenSettings::fullScreenMenus())
+		return;
+
+	float height = mMenu.getSize().y();
+	if (height == mMenuHeight)
+		return;
+
+	mMenuHeight = height;
+
+	float x = (Renderer::getScreenWidth() - mMenu.getSize().x()) / 2;
+	float y = theme->menuTop(height);
+	if (mMenu.isAnimationPlaying(0))
+	{
+		mMenu.cancelAnimation(0);
+		mMenu.animateTo(Vector2f(x, Renderer::getScreenHeight() * 0.5), Vector2f(x, y));
+	}
+	else
+		mMenu.setPosition(x, y);
 }
 
 void GuiSettings::setOnTabIndexChanged(const std::function<void()>& callback)

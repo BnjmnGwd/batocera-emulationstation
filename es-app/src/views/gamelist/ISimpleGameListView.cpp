@@ -95,7 +95,10 @@ void ISimpleGameListView::onThemeChanged(const std::shared_ptr<ThemeData>& theme
 	mThemeExtras = ThemeData::makeExtras(theme, getName(), mWindow, false, mExtraMode);
 
 	for (auto extra : mThemeExtras)
+	{
+		extra->setPinned(Utils::String::startsWith(extra->getTag(), "pinned"));
 		addChild(extra);
+	}
 
 	if(mHeaderImage.hasImage())
 	{

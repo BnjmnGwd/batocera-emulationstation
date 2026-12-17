@@ -1111,6 +1111,9 @@ void ViewController::render(const Transform4x4f& parentTrans)
 	Vector3f viewStart = transInverse.translation();
 	Vector3f viewEnd = transInverse * Vector3f((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight(), 0);
 
+	// pinned extras of the current view (theme extras named "pinned...") are drawn once, in place, after the views : they do not slide or fade with a view transition
+	GuiComponent::sPinnedActive = !GuiComponent::isLaunchTransitionRunning && mCurrentView != nullptr;
+
 	if (!isAnimationPlaying(0) && mCurrentView != nullptr)
 	{
 		mCurrentView->render(trans);
@@ -1132,6 +1135,10 @@ void ViewController::render(const Transform4x4f& parentTrans)
 				it->second->render(trans);
 		}
 	}
+
+	GuiComponent::sPinnedActive = false;
+	if (mCurrentView != nullptr && !GuiComponent::isLaunchTransitionRunning)
+		mCurrentView->renderPinned(parentTrans);
 
 	// the help bar is outside the camera, so it fades out instead of zooming with the view at launch
 	if(mWindow->peekGui() == this)
