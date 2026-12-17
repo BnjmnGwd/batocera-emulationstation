@@ -24,6 +24,7 @@ public:
 	
 	// Called whenever the theme changes.
 	virtual void onThemeChanged(const std::shared_ptr<ThemeData>& theme);
+	virtual void onSceneChanged() { }	// the time-of-day scene changed
 
 	virtual FileData* getCursor() = 0;
 	virtual void setCursor(FileData*) = 0;

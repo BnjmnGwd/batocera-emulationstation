@@ -1,3 +1,4 @@
+#include "TimeOfDay.h"
 #include "views/gamelist/BasicGameListView.h"
 
 #include "utils/FileSystemUtil.h"
@@ -42,8 +43,18 @@ void BasicGameListView::onThemeChanged(const std::shared_ptr<ThemeData>& theme)
 	ISimpleGameListView::onThemeChanged(theme);
 	using namespace ThemeFlags;
 	mList.applyTheme(theme, getName(), "gamelist", ALL);
+	onSceneChanged();
 
 	sortChildren();
+}
+
+// A theme may give the list other colours per time-of-day scene : <view name="detailed_day"><textlist name="gamelist"> (pale glass needs dark ink)
+void BasicGameListView::onSceneChanged()
+{
+	if (mTheme == nullptr)
+		return;
+
+	mList.applyColors(mTheme, std::string(getName()) + "_" + TimeOfDay::current(), "gamelist");
 }
 
 void BasicGameListView::onFileChanged(FileData* file, FileChangeType change)

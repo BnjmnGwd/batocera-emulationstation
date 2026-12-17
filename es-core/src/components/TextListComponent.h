@@ -66,6 +66,7 @@ public:
 	void update(int deltaTime) override;
 	void render(const Transform4x4f& parentTrans) override;
 	void applyTheme(const std::shared_ptr<ThemeData>& theme, const std::string& view, const std::string& element, unsigned int properties) override;
+	void applyColors(const std::shared_ptr<ThemeData>& theme, const std::string& view, const std::string& element);	// only the colours of another view (time-of-day ink)
 	
 	void onShow() override;
 	void onHide() override;
@@ -663,6 +664,38 @@ void TextListComponent<T>::onCursorChanged(const CursorState& state)
 
 		mLastCursor = mCursor;
 		mLastCursorState = state;
+	}
+}
+
+template <typename T>
+void TextListComponent<T>::applyColors(const std::shared_ptr<ThemeData>& theme, const std::string& view, const std::string& element)
+{
+	const ThemeData::ThemeElement* elem = theme->getElement(view, element, "textlist");
+	if (!elem)
+		return;
+
+	if (elem->has("selectorColor"))
+	{
+		setSelectorColor(elem->get<unsigned int>("selectorColor"));
+		setSelectorColorEnd(elem->get<unsigned int>("selectorColor"));
+	}
+	if (elem->has("selectedColor"))
+		setSelectedColor(elem->get<unsigned int>("selectedColor"));
+	if (elem->has("primaryColor"))
+		setColor(0, elem->get<unsigned int>("primaryColor"));
+	if (elem->has("secondaryColor"))
+		setColor(1, elem->get<unsigned int>("secondaryColor"));
+	if (elem->has("extraTextColor"))
+		setBonusTextColor(elem->get<unsigned int>("extraTextColor"));
+	if (elem->has("extraTextSelectedColor"))
+		setBonusSelectedTextColor(elem->get<unsigned int>("extraTextSelectedColor"));
+
+	if (elem->has("selectorImagePath"))
+	{
+		mSelectorImage.setImage(elem->get<std::string>("selectorImagePath"), false);
+		mSelectorImage.setSize(mSize.x(), mSelectorHeight);
+		mSelectorImage.setColorShift(mSelectorColor);
+		mSelectorImage.setColorShiftEnd(mSelectorColorEnd);
 	}
 }
 
