@@ -516,7 +516,9 @@ void HttpServerThread::run()
 
 			// ES applies the music volume itself, the game holds it : set the stream's
 			auto service = MusicService::getSelected();
-			if (ingame && inGame && service != nullptr)
+			if (ingame && inGame && service != nullptr && service->hasOwnVolume())
+				service->lowerVolume(volume);
+			else if (ingame && inGame && service != nullptr)
 				service->setVolume(volume);
 		});
 		ok(res);

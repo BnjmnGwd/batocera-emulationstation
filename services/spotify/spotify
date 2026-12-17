@@ -1,0 +1,136 @@
+#!/bin/bash
+#
+# Spotify for EmulationStation's music : runs Spotify Soloist, Spotify's own headless Spotify Connect player,
+# through spotify-bridge.py, which gives ES the REST API of its "spotify" music service on 127.0.0.1:3678.
+#
+# Install :
+#   this file              -> /userdata/system/services/spotify
+#   spotify-bridge.py      -> /userdata/system/spotify/spotify-bridge.py
+# ES then lists Spotify as a music source, starts this service and asks for the Soloist API key.
+#
+# Files :
+#   /userdata/system/spotify/soloist           Spotify's player, downloaded from Spotify on the first start
+#   /userdata/system/configs/spotify/          spotify.conf (API key, device name), the Spotify session, playlists sign-in
+#   /userdata/system/cache/spotify/            playback cache (300 MB at most)
+#   /userdata/system/logs/spotify.log
+#
+
+NAME="spotify"
+DIR="/userdata/system/spotify"
+BRIDGE="$DIR/spotify-bridge.py"
+CONFIG="/userdata/system/configs/$NAME"
+CACHE="/userdata/system/cache/$NAME"
+LOG="/userdata/system/logs/$NAME.log"
+PIDFILE="/var/run/$NAME.pid"
+
+RETVAL=0
+
+running() {
+	[ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+bridge() {
+	python3 "$BRIDGE" "$@" --config-dir "$CONFIG" --bin-dir "$DIR" --cache-dir "$CACHE"
+}
+
+start() {
+	running && return 0
+
+	echo -n "Starting $NAME service: "
+	if [ ! -f "$BRIDGE" ]; then
+		echo "failed, $BRIDGE is missing"
+		return 1
+	fi
+
+	mkdir -p "$(dirname "$LOG")" "$CONFIG" "$CACHE"
+	: >"$LOG"
+
+	# The bridge starts Soloist again when it stops, and gets a new build when Spotify expires the old one.
+	# The loop only covers the bridge itself.
+	XDG_RUNTIME_DIR=/var/run start-stop-daemon -S -b -q -m -p "$PIDFILE" \
+	    -x /bin/sh -- -c "while true; do python3 '$BRIDGE' serve --config-dir '$CONFIG' --bin-dir '$DIR' --cache-dir '$CACHE' >>'$LOG' 2>&1; sleep 5; done"
+	RETVAL=$?
+	echo "done"
+
+	return $RETVAL
+}
+
+stop() {
+	echo -n "Shutting down $NAME service: "
+	start-stop-daemon -K -q -p "$PIDFILE"
+	RETVAL=$?
+	rm -f "$PIDFILE"
+
+	# The bridge stops Soloist on its way out
+	pkill -f "$BRIDGE serve"
+	for i in 1 2 3 4 5; do
+		pgrep -f "$DIR/soloist " >/dev/null || break
+		sleep 1
+	done
+	pkill -f "$DIR/soloist "
+
+	# Earlier versions ran go-librespot
+	pkill -f "$DIR/go-librespot --config_dir"
+	echo "done"
+
+	return $RETVAL
+}
+
+status() {
+	if running; then
+		echo "$NAME is running"
+	else
+		echo "$NAME is stopped"
+		return 1
+	fi
+}
+
+# Forgets the Spotify session and the playlists sign-in : the next start waits for the Spotify app again.
+# The API key stays.
+unlink() {
+	stop
+	rm -rf "$CONFIG/soloist" "$CONFIG/webapi.json" "$CONFIG/webapi-pending.json" "$CONFIG/recent.json"
+	start
+}
+
+# Downloads Soloist again
+update() {
+	stop
+	rm -f "$DIR/soloist"
+	start
+}
+
+case "$1" in
+	start)
+		start
+	;;
+	stop)
+		stop
+	;;
+	restart)
+		stop
+		start
+	;;
+	status)
+		status
+	;;
+	unlink)
+		unlink
+	;;
+	update)
+		update
+	;;
+	link)
+		shift
+		bridge link "$@"
+	;;
+	info)
+		bridge status
+	;;
+	*)
+		echo "Usage: $0 {start|stop|restart|status|unlink|update|link|info}"
+		echo "  link --client-id <id>   lets ES list your playlists (one-time Spotify sign-in)"
+		exit 1
+esac
+
+exit $?

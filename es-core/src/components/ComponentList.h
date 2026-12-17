@@ -32,10 +32,14 @@ struct ComponentListRow
 	{
 		selectable = true;
 		group = false;
+		drawSelector = true;
 	};
 
 	bool group;
 	bool selectable;
+
+	// false for a row that shows its own focus (the list then draws no selector behind it)
+	bool drawSelector;
 	std::vector<ComponentListElement> elements;
 
 	// The input handler is called when the user enters any input while this row is highlighted (including up/down).

@@ -29,6 +29,9 @@
 #include "guis/GuiRetroAchievements.h"
 #include "components/CarouselComponent.h"
 #include "watchers/NetworkStateWatcher.h"
+#include "streaming/MusicService.h"
+#include "streaming/NowPlaying.h"
+#include "guis/GuiMusicPlayer.h"
 
 SystemView::SystemView(Window* window) : GuiComponent(window),
 	mViewNeedsReload(true),
@@ -48,6 +51,9 @@ SystemView::SystemView(Window* window) : GuiComponent(window),
 
 	mSystemInfoDelay = 2000;
 	mSystemInfoCountOnly = false;
+
+	mNowPlayingFocused = false;
+	mMusicCheckTime = 0;
 
 	mLockCamOffsetChanges = false;
 	mLockExtraChanges = false;
@@ -198,6 +204,11 @@ void SystemView::loadExtras(SystemData* system)
 
 void SystemView::populate()
 {
+	// The bar's components are about to be replaced
+	mNowPlayingFocused = false;
+	NowPlaying::focused = false;
+	mMusicSignature.clear();
+
 	TextureLoader::paused = true;
 
 	clearEntries();
@@ -378,6 +389,9 @@ SystemData* SystemView::getSelected()
 
 bool SystemView::input(InputConfig* config, Input input)
 {
+	if (mNowPlayingFocused && inputNowPlaying(config, input))
+		return true;
+
 	if (mYButton.isShortPressed(config, input))
 	{
 		// Quick search needs the "all games" collection : when the user disabled it, fall back
@@ -414,6 +428,13 @@ bool SystemView::input(InputConfig* config, Input input)
 				{
 					int cursor = moveCursorFast(true);
 					mCarousel.moveSelectionBy(cursor - mCursor);
+					return true;
+				}
+				// Up reaches the now playing bar above the carousel, when the theme has one
+				if (config->isMappedLike("up", input) && hasNowPlayingBar())
+				{
+					mCarousel.stopScrolling();
+					setNowPlayingFocus(true);
 					return true;
 				}
 				if ((Settings::getInstance()->getBool("QuickSystemSelect") && config->isMappedLike("up", input)) || config->isMappedTo("pageup", input))
@@ -522,6 +543,113 @@ bool SystemView::input(InputConfig* config, Input input)
 	return GuiComponent::input(config, input);
 }
 
+std::vector<GuiComponent*> SystemView::getNowPlayingElements()
+{
+	std::vector<GuiComponent*> ret;
+
+	int cursor = mCarousel.getCursorIndex();
+	if (cursor < 0 || cursor >= mEntries.size())
+		return ret;
+
+	for (auto extra : mEntries[cursor].backgroundExtras)
+		if (Utils::String::startsWith(Utils::String::toLower(extra->getTag()), "nowplaying"))
+			ret.push_back(extra);
+
+	return ret;
+}
+
+// The theme decides when the bar shows ( e.g. <visible>{music:active}</visible> ) : up does nothing while it's hidden
+bool SystemView::hasNowPlayingBar()
+{
+	for (auto extra : getNowPlayingElements())
+		if (extra->isVisible())
+			return true;
+
+	return false;
+}
+
+// The theme animates the focus with "focus" and "unfocus" storyboards on the bar's elements and their children
+static void playNowPlayingStoryboard(GuiComponent* comp, bool focus)
+{
+	if (comp->selectStoryboard(focus ? "focus" : "unfocus"))
+		comp->startStoryboard();
+	else if (!focus && comp->storyBoardExists("focus"))
+		comp->deselectStoryboard();	// back to the properties the focus storyboard started from
+
+	for (int i = 0; i < comp->getChildCount(); i++)
+		playNowPlayingStoryboard(comp->getChild(i), focus);
+}
+
+void SystemView::setNowPlayingFocus(bool focus)
+{
+	if (mNowPlayingFocused == focus)
+		return;
+
+	mNowPlayingFocused = focus;
+	NowPlaying::focused = focus;
+
+	for (auto extra : getNowPlayingElements())
+		playNowPlayingStoryboard(extra, focus);
+
+	updateMusicBindings(true);
+	updateHelpPrompts();
+}
+
+bool SystemView::inputNowPlaying(InputConfig* config, Input input)
+{
+	// The quit menu stays one press away
+	if (config->isMappedTo("select", input))
+		return false;
+
+	// Releases too : they mustn't reach the carousel
+	if (input.value == 0)
+		return true;
+
+	// Left and right do nothing here : the tracks are skipped from the Spotify screen
+	if (config->isMappedLike("down", input) || config->isMappedTo(BUTTON_BACK, input))
+		setNowPlayingFocus(false);
+	// Batocera names the face buttons by position (SNES) : on an Xbox pad "y" is the X button and "x" the Y one. Either plays or pauses
+	else if (config->isMappedTo("y", input) || config->isMappedTo("x", input))
+		NowPlaying::togglePause();
+	else if (config->isMappedTo(BUTTON_OK, input))
+		openMusicScreen();
+
+	return true;
+}
+
+// Leaving the screen goes back to the carousel, not to the bar
+void SystemView::openMusicScreen()
+{
+	setNowPlayingFocus(false);
+	GuiMusicPlayer::show(mWindow, NowPlaying::getMusicScreenService());
+}
+
+// Only the components showing {music:...} : the rest of the extras don't change with the music
+void SystemView::updateMusicBindings(bool force)
+{
+	int cursor = mCarousel.getCursorIndex();
+	if (cursor < 0 || cursor >= mEntries.size())
+		return;
+
+	std::vector<GuiComponent*> musicExtras;
+	for (auto extra : mEntries[cursor].backgroundExtras)
+		if (BindingManager::hasMusicBindings(extra))
+			musicExtras.push_back(extra);
+
+	if (musicExtras.empty())
+		return;
+
+	std::string signature = NowPlaying::get().signature();
+	if (!force && signature == mMusicSignature)
+		return;
+
+	mMusicSignature = signature;
+
+	auto system = getSelected();
+	for (auto extra : musicExtras)
+		BindingManager::updateBindings(extra, system);
+}
+
 bool SystemView::showNavigationBar()
 {
 	if (!SystemData::IsManufacturerSupported)
@@ -626,6 +754,21 @@ void SystemView::update(int deltaTime)
 	if (mNetworkBindingsDirty.exchange(false))
 		updateExtraTextBinding();
 
+	// The music services poll their daemon on their own thread : only read what they got
+	mMusicCheckTime += deltaTime;
+	if (mMusicCheckTime >= 250)
+	{
+		mMusicCheckTime = 0;
+		updateMusicBindings();
+
+		bool hasBar = hasNowPlayingBar();
+		NowPlaying::barShown = hasBar && isShowing() && !mDisable && !mScreensaverActive;
+
+		// e.g. the theme hides the bar when the music stops
+		if (mNowPlayingFocused && !hasBar)
+			setNowPlayingFocus(false);
+	}
+
 	mCarousel.update(deltaTime);
 	mSystemInfo.update(deltaTime);
 
@@ -657,6 +800,8 @@ void SystemView::updateExtraTextBinding()
 
 	for (auto extra : mEntries[mCursor].backgroundExtras)
 		BindingManager::updateBindings(extra, system);
+
+	mMusicSignature = NowPlaying::get().signature();
 }
 
 void SystemView::onCursorChanged(const CursorState& state)
@@ -909,6 +1054,17 @@ void SystemView::render(const Transform4x4f& parentTrans)
 
 std::vector<HelpPrompt> SystemView::getHelpPrompts()
 {
+	if (mNowPlayingFocused)
+	{
+		auto service = NowPlaying::getMusicScreenService();
+
+		std::vector<HelpPrompt> prompts;
+		prompts.push_back(HelpPrompt("y", _("PLAY") + std::string("/") + _("PAUSE"), [&] { NowPlaying::togglePause(); }));
+		prompts.push_back(HelpPrompt(BUTTON_OK, service != nullptr ? Utils::String::toUpper(service->getName()) : _("MUSIC"), [&] { openMusicScreen(); }));
+		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setNowPlayingFocus(false); }));
+		return prompts;
+	}
+
 	std::vector<HelpPrompt> prompts = mCarousel.getHelpPrompts();
 
 	prompts.push_back(HelpPrompt(BUTTON_OK, _("SELECT"), [&] {ViewController::get()->goToGameList(getSelected()); }));
@@ -1465,6 +1621,9 @@ void SystemView::onShow()
 
 void SystemView::onHide()
 {
+	setNowPlayingFocus(false);
+	NowPlaying::barShown = false;
+
 	GuiComponent::onHide();
 
 	mCarousel.onHide();

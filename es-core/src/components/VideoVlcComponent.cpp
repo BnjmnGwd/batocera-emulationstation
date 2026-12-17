@@ -65,6 +65,7 @@ VideoVlcComponent::VideoVlcComponent(Window* window) : VideoComponent(window),
 	mTopLeftCrop(0.0f, 0.0f), mBottomRightCrop(1.0f, 1.0f), mContext(nullptr)
 {
 	mIsParsing = false;
+	mPlaysAudio = false;
 	mSaturation = 1.0f;
 	mElapsed = 0;
 	mColorShift = 0xFFFFFFFF;
@@ -805,7 +806,10 @@ void VideoVlcComponent::onMediaParsed()
 		if (!getPlayAudio() || (!mScreensaverMode && !Settings::getInstance()->getBool("VideoAudio")) || (Settings::getInstance()->getBool("ScreenSaverVideoMute") && mScreensaverMode))
 			libvlc_audio_set_mute(mMediaPlayer, 1);
 		else
+		{
+			mPlaysAudio = true;
 			AudioManager::setVideoPlaying(true);
+		}
 	}
 
 	if (mVideoWidth > 1)
@@ -926,7 +930,11 @@ void VideoVlcComponent::stopVideo()
 	if (mIsTopWindow) // Release texture memory -> except if mDisable by topWindow ( ex: menu was poped )
 		mTexture = nullptr;
 
-	AudioManager::setVideoPlaying(false);
+	if (mPlaysAudio)
+	{
+		mPlaysAudio = false;
+		AudioManager::setVideoPlaying(false);
+	}
 }
 
 void VideoVlcComponent::applyTheme(const std::shared_ptr<ThemeData>& theme, const std::string& view, const std::string& element, unsigned int properties)
@@ -1078,7 +1086,8 @@ void VideoVlcComponent::pauseVideo()
 		libvlc_media_player_pause(mMediaPlayer);
 		
 		PowerSaver::resume();
-		AudioManager::setVideoPlaying(false);
+		if (mPlaysAudio)
+			AudioManager::setVideoPlaying(false);
 	}
 }
 
@@ -1096,7 +1105,10 @@ void VideoVlcComponent::resumeVideo()
 	mIsPlaying = true;
 	libvlc_media_player_play(mMediaPlayer);
 	PowerSaver::pause();
-	AudioManager::setVideoPlaying(true);
+
+	// Silent and muted videos came back here too, lowering the music each time a menu closed
+	if (mPlaysAudio)
+		AudioManager::setVideoPlaying(true);
 }
 
 bool VideoVlcComponent::isPaused()

@@ -132,6 +132,9 @@ private:
 	void onMediaParsed();
 	bool mIsParsing;
 
+	// It has a sound track that isn't muted : the music is lowered while it plays
+	bool mPlaysAudio;
+
 private:
 	void crop(float left, float top, float right, float bot);
 

@@ -833,7 +833,13 @@ void AudioManager::prepareGameLaunch()
 	// a plain percentage : the curve of the music volume loses the stream under the game
 	mKeepStreaming = mStreaming && mStreamService != nullptr && Settings::getInstance()->getBool("audio.stream_in_games");
 	if (mKeepStreaming)
-		mStreamService->setVolume(std::min(100, Settings::getInstance()->getInt("audio.ingame_volume")));
+	{
+		int volume = std::min(100, Settings::getInstance()->getInt("audio.ingame_volume"));
+		if (mStreamService->hasOwnVolume())
+			mStreamService->lowerVolume(volume);
+		else
+			mStreamService->setVolume(volume);
+	}
 }
 
 // The daemon needs some seconds after a boot or a source change : the local music only
@@ -1031,8 +1037,14 @@ void AudioManager::updateStreamMusic()
 		return;
 	}
 
-	int volume = streamVolume(Settings::getInstance()->getInt("MusicVolume"));
-	service->setVolume(mVideoPlaying ? volume / 5 : volume);
+	// A Spotify Connect device keeps the volume set in the Spotify app : only lower it under the videos
+	if (service->hasOwnVolume())
+		service->lowerVolume(mVideoPlaying ? 20 : 100);
+	else
+	{
+		int volume = streamVolume(Settings::getInstance()->getInt("MusicVolume"));
+		service->setVolume(mVideoPlaying ? volume / 5 : volume);
+	}
 
 	std::string title, cover;
 	if (service->takeTrackChange(title, cover) && title != mCurrentSong)

@@ -102,6 +102,14 @@ private:
 	void	 getDefaultElements(void);
 	void	 getCarouselFromTheme(const ThemeData::ThemeElement* elem);
 
+	// Now playing bar : the extras named "nowplaying..." of the selected system, focused by pressing up
+	std::vector<GuiComponent*> getNowPlayingElements();
+	bool	 hasNowPlayingBar();
+	void	 setNowPlayingFocus(bool focus);
+	bool	 inputNowPlaying(InputConfig* config, Input input);
+	void	 updateMusicBindings(bool force = false);
+	void	 openMusicScreen();
+
 	void	 renderCarousel(const Transform4x4f& parentTrans);
 	void	 renderExtras(const Transform4x4f& parentTrans, float lower, float upper);
 	void	 renderInfoBar(const Transform4x4f& trans);
@@ -137,6 +145,10 @@ private:
 
 	float			mSystemInfoDelay;
 	bool			mSystemInfoCountOnly;
+
+	bool			mNowPlayingFocused;
+	int				mMusicCheckTime;
+	std::string		mMusicSignature;
 
 	std::string		mExtraTransitionType;
 	float			mExtraTransitionSpeed;

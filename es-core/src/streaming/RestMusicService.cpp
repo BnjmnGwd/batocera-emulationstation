@@ -6,8 +6,8 @@
 
 #include <rapidjson/document.h>
 
-RestMusicService::RestMusicService(const std::string& id, const std::string& name, int port, LoginType loginType)
-	: mId(id), mName(name), mUrl("http://127.0.0.1:" + std::to_string(port)), mLoginType(loginType)
+RestMusicService::RestMusicService(const std::string& id, const std::string& name, int port, LoginType loginType, bool ownVolume)
+	: mId(id), mName(name), mUrl("http://127.0.0.1:" + std::to_string(port)), mLoginType(loginType), mOwnVolume(ownVolume)
 {
 }
 
@@ -93,6 +93,15 @@ bool RestMusicService::pollStatus(Status& status)
 	status.offline = getBool(doc, "offline");
 	status.live = getBool(doc, "live");
 	status.context = getString(doc, "context_name");
+	status.contextUri = getString(doc, "context_uri");
+
+	// go-librespot counts the volume in steps
+	if (doc.HasMember("volume") && doc["volume"].IsNumber())
+	{
+		int steps = getInt(doc, "volume_steps");
+		status.volume = steps > 0 ? getInt(doc, "volume") * 100 / steps : getInt(doc, "volume");
+	}
+
 	return true;
 }
 
@@ -119,8 +128,25 @@ bool RestMusicService::runCommand(const Command& command)
 		path = "/player/prev";
 		break;
 	case Action::SKIP_TO:
-		path = "/player/skipto";
-		body = "{\"index\":" + std::to_string(command.value) + "}";
+		{
+			std::string uri;
+			{
+				std::unique_lock<std::mutex> lock(mQueueMutex);
+				if (command.value >= 0 && command.value < (int)mQueueUris.size())
+					uri = mQueueUris[command.value];
+			}
+
+			if (uri.empty())
+			{
+				path = "/player/skipto";
+				body = "{\"index\":" + std::to_string(command.value) + "}";
+			}
+			else
+			{
+				path = "/player/next";
+				body = "{\"uri\":\"" + uri + "\"}";
+			}
+		}
 		break;
 	case Action::VOLUME:
 		path = "/player/volume";
@@ -207,6 +233,7 @@ std::vector<MusicPlaylist> RestMusicService::getPlaylists()
 			playlist.id = getString(item, "uri");
 			playlist.name = getString(item, "name");
 			playlist.owner = getString(item, "owner_username");
+			playlist.imageUrl = getString(item, "image_url");
 			playlist.length = item.HasMember("length") && item["length"].IsInt() ? item["length"].GetInt() : 0;
 			playlists.push_back(playlist);
 		}
@@ -224,27 +251,45 @@ std::vector<MusicPlaylist> RestMusicService::getPlaylists()
 std::vector<MusicTrack> RestMusicService::getQueue(int count)
 {
 	std::vector<MusicTrack> tracks;
+	std::vector<std::string> uris;
 
 	std::string content;
 	if (!request("/player/queue?count=" + std::to_string(count), "", content) || content.empty())
 		return tracks;
 
 	rapidjson::Document doc;
-	if (doc.Parse(content.c_str()).HasParseError() || !doc.IsObject() || !doc.HasMember("items") || !doc["items"].IsArray())
+	if (doc.Parse(content.c_str()).HasParseError() || !doc.IsObject())
 		return tracks;
 
-	for (auto& item : doc["items"].GetArray())
+	// batocera-musicd : { items: [ track ] }, spotify (go-librespot's format) : { prev_tracks, track, next_tracks: [ { uri, track } ] }
+	bool librespot = doc.HasMember("next_tracks");
+	const char* listName = librespot ? "next_tracks" : "items";
+	if (!doc.HasMember(listName) || !doc[listName].IsArray())
+		return tracks;
+
+	for (auto& item : doc[listName].GetArray())
 	{
 		if (!item.IsObject())
 			continue;
 
+		if ((int)tracks.size() >= count)
+			break;
+
+		const rapidjson::Value& meta = item.HasMember("track") && item["track"].IsObject() ? item["track"] : item;
+
 		MusicTrack track;
-		track.name = getString(item, "name");
-		track.artist = getArtists(item);
-		track.coverUrl = getString(item, "album_cover_url");
+		track.uri = getString(item, "uri");
+		track.name = getString(meta, "name");
+		track.artist = getArtists(meta);
+		track.coverUrl = getString(meta, "album_cover_url");
+
+		// an entry can come without its metadata yet : no name until then
 		tracks.push_back(track);
+		uris.push_back(track.uri);
 	}
 
+	std::unique_lock<std::mutex> lock(mQueueMutex);
+	mQueueUris = librespot ? uris : std::vector<std::string>();
 	return tracks;
 }
 

@@ -8,6 +8,7 @@
 #include "utils/Platform.h"
 #include "utils/StringUtil.h"
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 
@@ -17,6 +18,7 @@ std::vector<MusicService*> MusicService::getAll()
 #ifdef BATOCERA
 	static std::vector<MusicService*> services =
 	{
+		new RestMusicService("spotify", "Spotify", 3678, LoginType::CODE, true),	// Spotify Soloist, a user service (see services/spotify), its volume set from the Spotify app
 		new RestMusicService("radio", "Internet Radio", 3679, LoginType::NONE),
 		new RestMusicService("plex", "Plex", 3680)
 	};
@@ -64,7 +66,7 @@ MusicService* MusicService::applySelection()
 	return selected;
 }
 
-MusicService::MusicService() : mRunning(false), mReachable(false), mTrackChanged(false), mVolume(-1)
+MusicService::MusicService() : mRunning(false), mReachable(false), mTrackChanged(false), mVolume(-1), mVolumeShare(100), mOwnVolume(-1), mLoweredVolume(-1)
 {
 }
 
@@ -159,11 +161,23 @@ void MusicService::stop()
 	mReachable = false;
 	mStatus = Status();
 	mVolume = -1;
+	mVolumeShare = 100;
+	mOwnVolume = -1;
+	mLoweredVolume = -1;
 	mRetry.clear();
 }
 
+// The service is a daemon batocera starts at boot when it is enabled. Spotify is only enabled when
+// it gets picked in the menu or linked, and a package install or removal can leave it off : when
+// the selected service still doesn't answer a few seconds after ES started using it, turn it on
+// and start it, so the music is there after a boot without opening a menu first.
+static const int SERVICE_START_GRACE_MS = 8000;
+
 void MusicService::run()
 {
+	auto since = std::chrono::steady_clock::now();
+	bool checkedService = false;
+
 	while (mRunning)
 	{
 		Command command;
@@ -200,6 +214,28 @@ void MusicService::run()
 		}
 
 		updateStatus();
+
+		if (!checkedService)
+		{
+			bool reachable;
+			{
+				std::unique_lock<std::mutex> lock(mMutex);
+				reachable = mReachable;
+			}
+
+			if (reachable)
+				checkedService = true;
+			else if (std::chrono::steady_clock::now() - since > std::chrono::milliseconds(SERVICE_START_GRACE_MS))
+			{
+				checkedService = true;
+				if (isInstalled())
+				{
+					// both are harmless when the daemon is already coming up
+					runScript("batocera-services enable " + getId());
+					runScript("batocera-services start " + getId());
+				}
+			}
+		}
 
 		{
 			std::unique_lock<std::mutex> lock(mMutex);
@@ -251,16 +287,23 @@ void MusicService::updateStatus()
 			ext = ".jpg";
 
 		coverPath = dir + "/" + getId() + "-" + std::to_string(std::hash<std::string>()(status.coverUrl)) + ext;
-		if (!Utils::FileSystem::exists(coverPath))
+		// No file cache here : the folder is shared with the local music covers and outlives restarts,
+		// a stale entry would point the now playing bar at a cover that isn't there
+		if (!Utils::FileSystem::exists(coverPath, false))
 		{
 			// Covers are only needed for the current popup : keep the cache to a single file
 			for (auto file : Utils::FileSystem::getDirContent(dir))
-				Utils::FileSystem::removeFile(file);
+				if (!Utils::String::startsWith(Utils::FileSystem::getFileName(file), "local-"))
+					Utils::FileSystem::removeFile(file);
 
 			HttpReq req(status.coverUrl, coverPath);
-			if (!req.wait())
+			if (!req.wait() || !Utils::FileSystem::exists(coverPath, false))
 				coverPath.clear();
 		}
+
+		// The images load through the cache : make it see the file as it is now
+		if (!coverPath.empty())
+			Utils::FileSystem::FileSystemCache::reset(coverPath);
 	}
 
 	std::unique_lock<std::mutex> lock(mMutex);
@@ -395,5 +438,45 @@ void MusicService::setVolume(int percent)
 	Command command;
 	command.action = Action::VOLUME;
 	command.value = percent;
+	queueCommand(command);
+}
+
+void MusicService::lowerVolume(int percent)
+{
+	int volume;
+
+	{
+		std::unique_lock<std::mutex> lock(mMutex);
+
+		percent = std::max(0, std::min(100, percent));
+		if (percent == mVolumeShare)
+			return;
+
+		if (mVolumeShare == 100)
+		{
+			// Not known yet : nothing to lower, try again at the next call.
+			// The status may still show the volume lowered last time if it was given back a moment ago : keep the one from before then
+			if (mStatus.volume < 0)
+				return;
+
+			if (mOwnVolume < 0 || mStatus.volume != mLoweredVolume)
+				mOwnVolume = mStatus.volume;
+		}
+		else if (percent == 100 && mStatus.volume != mLoweredVolume && mStatus.volume != mOwnVolume)
+		{
+			// Changed from the app while lowered : that's the volume wanted now
+			mVolumeShare = 100;
+			return;
+		}
+
+		mVolumeShare = percent;
+		volume = percent == 100 ? mOwnVolume : mOwnVolume * percent / 100;
+		if (percent < 100)
+			mLoweredVolume = volume;
+	}
+
+	Command command;
+	command.action = Action::VOLUME;
+	command.value = volume;
 	queueCommand(command);
 }

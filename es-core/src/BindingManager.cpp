@@ -11,6 +11,7 @@
 #include "utils/Platform.h"
 #include "SystemConf.h"
 #include "utils/MathExpr.h"
+#include "streaming/NowPlaying.h"
 
 BindableProperty BindableProperty::Null;
 BindableProperty BindableProperty::EmptyString("", BindablePropertyType::String);
@@ -93,8 +94,70 @@ class SettingsBinding : public IBindable
 	std::string getBindableTypeName() override { return "settings"; }
 };
 
+// {music:...} : what the music plays, for a now playing bar. The system view refreshes it while it shows.
+class MusicBinding : public IBindable
+{
+	BindableProperty getProperty(const std::string& name) override
+	{
+		if (name == "focused")
+			return NowPlaying::focused;
+
+		NowPlaying music = NowPlaying::get();
+
+		if (name == "active")
+			return music.active;
+
+		if (name == "playing")
+			return music.playing;
+
+		if (name == "paused")
+			return music.paused;
+
+		if (name == "live")
+			return music.live;
+
+		if (name == "linked")
+			return music.linked;
+
+		if (name == "title")
+			return music.title;
+
+		if (name == "artist")
+			return music.artist;
+
+		if (name == "album")
+			return music.album;
+
+		if (name == "context")
+			return music.context;
+
+		if (name == "cover")
+			return BindableProperty(music.cover, BindablePropertyType::Path);
+
+		if (name == "service")
+			return music.service;
+
+		if (name == "serviceName")
+			return music.serviceName;
+
+		if (name == "position")
+			return music.position;
+
+		if (name == "duration")
+			return music.duration;
+
+		if (name == "progress")
+			return music.progress();
+
+		return BindableProperty::Null;
+	}
+
+	std::string getBindableTypeName() override { return "music"; }
+};
+
 static GlobalBinding globalBinding;
 static SettingsBinding settingsBinding;
+static MusicBinding musicBinding;
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 // BindingManager
@@ -181,6 +244,9 @@ std::string BindingManager::updateBoundExpression(std::string& xp, IBindable* bi
 
 	bindValues(&globalBinding, xp, showDefaultText, evaluableExpression);
 	bindValues(&settingsBinding, xp, showDefaultText, evaluableExpression);
+
+	if (xp.find("{music:") != std::string::npos)
+		bindValues(&musicBinding, xp, showDefaultText, evaluableExpression);
 	
 	return evaluableExpression;
 }
@@ -198,6 +264,27 @@ std::string   BindingManager::evaluateBindableExpression(const std::string& xp, 
 		return std::to_string(ret.number);
 	
 	return "";
+}
+
+bool BindingManager::hasMusicBindings(GuiComponent* comp)
+{
+	if (comp == nullptr || comp->getExtraType() == ExtraType::BUILTIN)
+		return false;
+
+	for (auto expression : comp->getBindingExpressions())
+		if (expression.second.find("{music:") != std::string::npos)
+			return true;
+
+	for (auto storyBoard : comp->mStoryBoards)
+		for (auto anim : storyBoard.second->animations)
+			if (anim->enabledExpression.find("{music:") != std::string::npos)
+				return true;
+
+	for (int i = 0; i < comp->getChildCount(); i++)
+		if (hasMusicBindings(comp->getChild(i)))
+			return true;
+
+	return false;
 }
 
 void BindingManager::updateBindings(GuiComponent* comp, IBindable* bindable, bool recursive)
