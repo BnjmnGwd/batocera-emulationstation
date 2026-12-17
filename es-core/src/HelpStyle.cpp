@@ -38,6 +38,9 @@ void HelpStyle::applyTheme(const std::shared_ptr<ThemeData>& theme, const std::s
 		if (elem->has("uppercase"))
 			uppercase = elem->get<bool>("uppercase");
 
+		if (elem->has("iconScale"))
+			iconScale = elem->get<float>("iconScale");
+
 		if (elem->has("iconColor"))
 			iconColor = elem->get<unsigned int>("iconColor");
 

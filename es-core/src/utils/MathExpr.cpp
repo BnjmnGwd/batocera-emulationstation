@@ -107,6 +107,16 @@ namespace Utils
 														 return addStringQuotes(time <= 0 ? "" : Utils::Time::timeToString(time, Settings::ClockMode12() ? "%I:%M %p" : "%H:%M")); } },
 		{ { "expandseconds", 1 }, [](const Args& args) { auto seconds = Utils::String::toInteger(removeStringQuotes(args[0])); 
 														 return addStringQuotes(seconds == 0 ? "" : Utils::Time::secondsToString(seconds)); } },
+		// "2 h 3 m", "45 m", "30 s" : the short form of expandseconds, minutes written m
+		{ { "shortseconds", 1 },  [](const Args& args) { auto seconds = Utils::String::toInteger(removeStringQuotes(args[0]));
+														 if (seconds <= 0) return addStringQuotes("");
+														 int d = seconds / 86400, h = (seconds / 3600) % 24, m = (seconds / 60) % 60;
+														 std::string ret;
+														 if (d > 0) ret += std::to_string(d) + " d";
+														 if (h > 0) ret += std::string(ret.empty() ? "" : " ") + std::to_string(h) + " h";
+														 if (m > 0) ret += std::string(ret.empty() ? "" : " ") + std::to_string(m) + " m";
+														 if (ret.empty()) ret = std::to_string(seconds % 60) + " s";
+														 return addStringQuotes(ret); } },
 		{ { "formatseconds", 1 }, [](const Args& args) { auto seconds = Utils::String::toInteger(removeStringQuotes(args[0]));
 														 return addStringQuotes(seconds == 0 ? "" : Utils::Time::secondsToString(seconds, true)); } },
 	};

@@ -862,7 +862,10 @@ void ImageComponent::applyTheme(const std::shared_ptr<ThemeData>& theme, const s
 		Vector4f clientRectangle = getParent() ? getParent()->getClientRect() : Vector4f(0, 0, (float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
 		Vector2f scale = Vector2f(clientRectangle.z(), clientRectangle.w());
 
-		if (elem->has("size"))
+		// a size with a 0 side only fixes the other side : a maxSize given next to it then bounds the result
+		bool autoSize = elem->has("size") && elem->has("maxSize") && (elem->get<Vector2f>("size").x() == 0 || elem->get<Vector2f>("size").y() == 0);
+
+		if (elem->has("size") && !autoSize)
 		{
 			auto sz = mSourceBounds.zw() = elem->get<Vector2f>("size");
 			setResize(elem->get<Vector2f>("size") * scale);
