@@ -2,6 +2,7 @@
 #ifndef ES_CORE_COMPONENTS_NINE_PATCH_COMPONENT_H
 #define ES_CORE_COMPONENTS_NINE_PATCH_COMPONENT_H
 
+#include <chrono>
 #include "renderers/Renderer.h"
 #include "GuiComponent.h"
 
@@ -79,6 +80,8 @@ private:
 	bool mCustomShaderIsPostProcess;
 	int  mBlurRect[4];			// where the post process picture was taken (screen pixels)
 	int  mBlurPendingRect[4];	// rect seen on the previous frame, the picture is only taken once it stops moving
+	std::chrono::steady_clock::time_point mBlurTakenAt;
+	int  mBlurTaken = 0;
 	int  mBlurAge;				// ms since the picture was taken (fade in)
 	bool mCustomShaderIsCacheable;
 	Renderer::ShaderInfo mCustomShader;

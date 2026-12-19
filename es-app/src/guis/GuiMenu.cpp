@@ -43,6 +43,7 @@
 #include "FavoriteMusicManager.h"
 #include "guis/GuiFavoriteMusicSelector.h"
 #include "guis/GuiMusicPlayer.h"
+#include "guis/GuiBatEq.h"
 #include "guis/GuiMusicServicePairing.h"
 #include "streaming/MusicService.h"
 
@@ -4398,6 +4399,9 @@ void GuiMenu::openSoundSettings()
 
 		s->addSwitch(_("SHOW OVERLAY WHEN VOLUME CHANGES"), "VolumePopup", true);
 	}
+
+	// BatEQ, the equaliser in front of the whole audio output
+	GuiBatEq::addGroup(mWindow, s);
 
 	s->addGroup(_("MUSIC"));
 

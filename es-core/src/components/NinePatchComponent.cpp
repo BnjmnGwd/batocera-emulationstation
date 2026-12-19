@@ -1,4 +1,6 @@
 #include "components/NinePatchComponent.h"
+#include "Log.h"
+#include <chrono>
 
 #include "resources/TextureResource.h"
 #include "Log.h"
@@ -219,8 +221,18 @@ void NinePatchComponent::render(const Transform4x4f& parentTrans)
 				}
 			}
 
-			if (mPostProcessTextureId == (unsigned int)-1 && !moving)
+			// a blur picture costs a lot on a big screen : never more than two a second for one panel, whatever
+			// makes the picture go stale ( a panel that is resized or moved every frame gets the next one when it settles )
+			const auto now = std::chrono::steady_clock::now();
+			const bool blurAllowed = !mCustomShaderIsCacheable || mBlurTaken == 0 || now - mBlurTakenAt >= std::chrono::milliseconds(500);
+
+			if (mPostProcessTextureId == (unsigned int)-1 && !moving && blurAllowed)
 			{
+				mBlurTakenAt = now;
+				mBlurTaken++;
+				if (mBlurTaken == 5 && mCustomShaderIsCacheable)
+					LOG(LogWarning) << "NinePatchComponent : the blurred picture of a panel was taken 5 times already";
+
 				// themes describe blur for a 1080p screen : keep the same look on bigger screens
 				auto parameters = mCustomShader.parameters;
 				auto blurIt = parameters.find("blur");

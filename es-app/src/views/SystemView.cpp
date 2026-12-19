@@ -33,6 +33,7 @@
 #include "streaming/MusicService.h"
 #include "streaming/NowPlaying.h"
 #include "guis/GuiMusicPlayer.h"
+#include "guis/GuiBatEq.h"
 #include "utils/Platform.h"
 #include "utils/TimeUtil.h"
 #include "utils/FileSystemUtil.h"
@@ -695,6 +696,9 @@ void SystemView::activateWidget(const std::string& id)
 	else if (id == "widgetfreeview")
 		switchToFreeview();
 
+	else if (id == "widgeteq")
+		GuiBatEq::show(mWindow);
+
 	else if (id == "widgetbatohot")
 		launchBatohot();
 }
@@ -821,7 +825,7 @@ bool SystemView::inputRow(InputConfig* config, Input input)
 	{
 		std::string id = mRowFocus;
 		// The screens it opens return to the carousel, as the music screen does
-		if (id == "widgetpower" || id == "widgetart" || id == "widgetalbumart")
+		if (id == "widgetpower" || id == "widgetart" || id == "widgetalbumart" || id == "widgeteq")
 			setRowFocus("");
 
 		activateWidget(id);
@@ -1317,6 +1321,8 @@ std::vector<HelpPrompt> SystemView::getHelpPrompts()
 			prompts.push_back(HelpPrompt(BUTTON_OK, "FREEVIEW", [&] { switchToFreeview(); }));
 		else if (mRowFocus == "widgetart" || mRowFocus == "widgetalbumart")
 			prompts.push_back(HelpPrompt(BUTTON_OK, _("OPEN"), [&] { setRowFocus(""); GuiAlbumArt::show(mWindow); }));
+		else if (mRowFocus == "widgeteq")
+			prompts.push_back(HelpPrompt(BUTTON_OK, _("EQUALISER"), [&] { setRowFocus(""); GuiBatEq::show(mWindow); }));
 		prompts.push_back(HelpPrompt(BUTTON_BACK, _("BACK"), [&] { setRowFocus(""); }));
 		return prompts;
 	}

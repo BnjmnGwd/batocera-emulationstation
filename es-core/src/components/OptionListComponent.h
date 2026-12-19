@@ -538,6 +538,24 @@ public:
 		onSelectedChanged();
 	}
 
+	// Select the entry holding obj ( the selected callback runs ). False, and no change, when there is none
+	bool setSelectedValue(const T& obj)
+	{
+		int found = -1;
+		for (unsigned int i = 0; i < mEntries.size() && found < 0; i++)
+			if (mEntries.at(i).object == obj)
+				found = (int)i;
+
+		if (found < 0)
+			return false;
+
+		for (unsigned int i = 0; i < mEntries.size(); i++)
+			mEntries.at(i).selected = ((int)i == found);
+
+		onSelectedChanged();
+		return true;
+	}
+
 	void selectNone()
 	{
 		for(unsigned int i = 0; i < mEntries.size(); i++)
